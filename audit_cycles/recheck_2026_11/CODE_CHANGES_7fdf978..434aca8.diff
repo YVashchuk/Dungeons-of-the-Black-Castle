@@ -1,0 +1,748 @@
+diff --git a/src/game_logic.js b/src/game_logic.js
+index 0f1fcbc..211c616 100644
+--- a/src/game_logic.js
++++ b/src/game_logic.js
+@@ -63,6 +63,20 @@ function renderAutosaveNote(){ try{ var el=document.getElementById('autosave-not
+ //   - runtime-only fields (eventLog, shopBought, riddle_attempts) added in
+ //     later sessions are backfilled so old saves match current structure
+ // Mutates and returns the same object. Safe to call on null (returns null).
++// ── group_108 (Gemini 4 Carbon, Track 2: the engine) ──
++// C2-001: a restart that survives blocked browser storage (the end screens have no other way out)
++function restartClean(){ try{ localStorage.removeItem(SAVE_KEY); }catch(e){} try{ history.replaceState(null,'',location.pathname); }catch(e){} location.reload(); }
++// C2-002: an imported save starts with clean per-paragraph state, like a paragraph entered anew
++function resetRuntimeState(){ combatDone={}; luckDone={}; luckResult={}; sectionPrepState={}; try{ window._invModalOnDone=null; }catch(e){} try{ lastImageSection=null; }catch(e){} combatState=null; try{ if(typeof renderEventLog==='function') renderEventLog(); }catch(e){} }
++// C2-006: the choices follow what the reader does with the bag and the flask on this paragraph (shops, gates, the stake picker)
++function refreshChoicesForState(){
++  try{
++    if(!S) return; const sg=document.getElementById('scr-game'); if(!sg||!sg.classList.contains('on')) return;
++    const dead=document.getElementById('end-death'); if(dead&&dead.classList.contains('on')) return;
++    const sec=locSec(S.section); if(!sec||sec.riddle||sec.dice_roll||sec.dice_check||sec.dice_loot) return;
++    if(sec.stake_picker) renderStakePicker(sec); else renderChoices(sec);
++  }catch(e){}
++}
+ function normalizeSave(s){
+   if(!s||typeof s!=='object') return s;
+   // Core fields from initState() — backfill if missing or wrong type.
+@@ -73,6 +87,13 @@ function normalizeSave(s){
+   s.inventory=s.inventory.map(it=>typeof it==='string'?it.replace(/[<>&"'`]/g,''):((it&&typeof it==='object'&&typeof it.id==='string')?Object.assign({},it,{id:it.id.replace(/[<>&"'`]/g,'')}):it));
+   if(Array.isArray(s.eventLog)) s.eventLog=s.eventLog.filter(ev=>ev&&typeof ev==='object').map(ev=>{ const o=Object.assign({},ev); ['main','detail','para','type'].forEach(f=>{ if(typeof o[f]==='string') o[f]=o[f].replace(/[<>]/g,''); }); return o; });
+   if(!Array.isArray(s.spells))    s.spells=[];
++  // group_108 C2-003: a food's STAMINA and a stack's count are numbers, a thing without a string id is dropped, a journal type is a
++  // plain word (it lands in a class attribute), a spell is an object with an id
++  s.inventory=s.inventory.filter(it=>typeof it==='string'||(it&&typeof it==='object'&&typeof it.id==='string')).map(it=>(typeof it==='object'&&it.kind==='food')?Object.assign({},it,{stamina:(typeof it.stamina==='number'&&isFinite(it.stamina))?it.stamina:0}):((typeof it==='object'&&it.kind==='stack')?Object.assign({},it,{count:(typeof it.count==='number'&&isFinite(it.count)&&it.count>0)?Math.floor(it.count):0}):it));
++  if(Array.isArray(s.eventLog)) s.eventLog=s.eventLog.map(ev=>{ if(typeof ev.type==='string') ev.type=ev.type.replace(/[^a-z0-9_-]/gi,''); return ev; });
++  if(s.pendingPickup&&!(typeof s.pendingPickup==='object'&&typeof s.pendingPickup.section==='number'&&Array.isArray(s.pendingPickup.items))) s.pendingPickup=null; // group_108 C2-008: an interrupted pick-up dialog
++  if(s.pendingPickup){ s.pendingPickup.items=s.pendingPickup.items.filter(it=>typeof it==='string'||(it&&typeof it==='object'&&typeof it.id==='string')).map(it=>typeof it==='string'?it.replace(/[<>&"'`]/g,''):Object.assign({},it,{id:it.id.replace(/[<>&"'`]/g,'')},it.kind==='food'?{stamina:(typeof it.stamina==='number'&&isFinite(it.stamina))?it.stamina:0}:{})); if(typeof s.pendingPickup.next!=='number') s.pendingPickup.next=null; }
++  s.spells=s.spells.filter(sp=>sp&&typeof sp==='object'&&typeof sp.id==='string').map(sp=>Object.assign({},sp,{remaining:(typeof sp.remaining==='number'&&isFinite(sp.remaining))?sp.remaining:0}));
+   if(!Array.isArray(s.visited))   s.visited=[];
+   if(typeof s.notes!=='string')   s.notes='';
+   if(typeof s.gold!=='number')    s.gold=0;
+@@ -121,7 +142,7 @@ function importSave(e){const f=e.target.files[0];if(!f)return;f.text().then(rawT
+   if(s.v!==5&&s.v!==4){bcNotice(t('nesovmestimyy_format'));return;}
+   if(s.v===4){s.v=5;s.luckMax=s.luck;delete s.luckBoxes;}// upgrade v4→v5
+   normalizeSave(s);
+-  S=s;saveGame();showScr('game');renderGame();closeModal('overlay-menu');}catch{bcNotice(t('oshibka_zagruzki'));}});e.target.value='';}
++  S=s;resetRuntimeState();saveGame();showScr('game');renderGame();closeModal('overlay-menu');} /* group_108 C2-002 */catch{bcNotice(t('oshibka_zagruzki'));}});e.target.value='';}
+ 
+ // ── Screens ──
+ function showScr(id){ try{ bcStopSpeech(); }catch(e){} /* group_88 V-02: speech does not outlive its screen */document.querySelectorAll('.scr').forEach(s=>s.classList.remove('on'));document.getElementById('scr-'+id).classList.add('on');const elb=document.getElementById('event-log-btn');if(elb)elb.style.display=(id==='game'&&!isMobileHud())?'block':'none';}
+@@ -202,6 +223,7 @@ function _bcCloseTopDialog(){
+ // group_87 PL-39: Indifference - the current target forgets the fight (not a kill: no potion tick, no loot logic)
+ function useIndifferenceInCombat(){
+   if(!combatState||!S||!S.spells)return;
++  if(combatDone[S.section]||S.stamina<=0||combatResolved(combatState)) return; // group_108 C2-010: not after the fight, not for the dead
+   const sp=S.spells.find(x=>x.id==='INDIFFERENCE'); if(!sp||sp.remaining<=0)return;
+   const cs=combatState; const alive=getAliveCombatEnemies(cs); if(alive.length===0)return;
+   const target=getCombatTarget(cs)||alive[0];
+@@ -215,7 +237,7 @@ function useIndifferenceInCombat(){
+   if(combatResolved(cs)){ endCombat(true); } else { updateCombatConditionButtons(cs); }
+ }
+ // group_87 PL-39 / PL-41: after a fight starts - show the Indifference button while a charge remains, consume a carry-over
+-(function(){ const orig=startCombat; startCombat=function(){ const r=orig.apply(this,arguments); try{ if(S&&S.carryOver&&combatState&&S.carryOver.to===S.section){ S.carryOver=null; saveGame(); } const b=document.getElementById('btn-indifference-spell'); if(b) b.style.display=(combatState&&getSpellRemaining('INDIFFERENCE')>0)?'inline-block':'none'; }catch(e){} return r; }; })();
++(function(){ const orig=startCombat; startCombat=function(){ const r=orig.apply(this,arguments); try{ if(S&&S.carryOver&&combatState&&S.carryOver.to===S.section){ S.carryOver=null; saveGame(); } const b=document.getElementById('btn-indifference-spell'); if(b) b.style.display=(combatState&&getSpellRemaining('INDIFFERENCE')>0&&!(combatState.sec&&Array.isArray(combatState.sec.combat_spells_allowed))&&!isBarladFight()&&!combatDone[S.section]&&!combatResolved(combatState))?'inline-block':'none'; /* group_107 C1-045: not where the canon lists the spells allowed (sec.823: none) */ addFleeButton(); }catch(e){} return r; }; })();
+ 
+ // group_85 AS-06: fatal_when_stuck - a paragraph whose every exit is unusable (no spell charge, no rescue)
+ // ends the adventure as the canon says (sec.835: the walls close in) instead of soft-locking.
+@@ -522,6 +544,7 @@ function pluralKey(n){ const L=getLang(); n=Math.abs(Number(n)||0); if(L==='ru'|
+ function renderInvModalHeader(){ const txt=document.getElementById('inv-modal-text'); if(!txt) return; const n=pendingItems.length; const freeSlots=getBagSize()-getBagUsed(); const incomingSize=pendingItems.reduce((s,it)=>s+getItemSize(it),0); const what=n+' '+t(pluralKey(n)); if(n>0&&freeSlots<incomingSize){ txt.innerHTML=`${t('naydeno_2')}${what}${t('zanimayut_tail')}${incomingSize}${t('mest_no_v_meshke_tolko')}${freeSlots}${t('svobodnyh_iz')}${getBagSize()}.<br>${t('vyberite_chto_vzyat_ili_vybroste')}`; } else { txt.innerHTML=`${t('naydeno_2')}${what}${t('svobodnyh_mest_tail')}${freeSlots}.`; } }
+ function showInventoryModal(newItems, extraNotifs){
+   pendingItems=newItems.slice();
++  if(S){ S.pendingPickup={section:S.section,items:pendingItems,next:null}; try{ saveGame(); }catch(e){} } // group_108 C2-008: an F5 reopens it
+   const modal=document.getElementById('modal-inventory');
+   
+   // Text (group_87 PL-02)
+@@ -564,7 +587,7 @@ function renderInvModalCurrent(){
+       const row=document.createElement('div');
+       row.style.cssText='display:flex;justify-content:space-between;align-items:center;padding:5px 0;border-bottom:1px solid var(--border);';
+       row.innerHTML=`<span style="font-size:15px;color:var(--parchment);">${invDisplay(item)}</span>
+-        ${KNOWLEDGE_FLAGS.has(canonItem(item))?'':`<button style="background:none;border:none;color:#c44;cursor:pointer;font-size:14px;padding:2px 6px;" onclick="dropItemModal(${i})" aria-label="${t('vybrosit')}: ${invDisplay(item)}" title="${t('vybrosit')}">\uD83D\uDDD1</button>`}`;
++        ${KNOWLEDGE_FLAGS.has(canonItem(item))?'':`<button class="inv-drop-btn" style="background:none;border:none;color:#c44;cursor:pointer;font-size:14px;padding:2px 6px;" onclick="dropItemModal(${i})" aria-label="${t('vybrosit')}: ${invDisplay(item)}" title="${t('vybrosit')}">\uD83D\uDDD1</button>`}`;
+       cur.appendChild(row);
+     });
+   }
+@@ -615,6 +638,7 @@ function takeItem(idx){
+   if(getBagUsed()+getItemSize(item)>getBagSize())return;
+   S.inventory.push(item);
+   if(canonItem(item)==='water_flask'){ S.flask=Math.min(flaskMax(),(S.flask||0)+2); } // group_100 AR-18: «флягу с водой» - it comes full
++  if(canonItem(item)==='diving_suit'&&!S.suitLuck){ S.suitLuck=true; const lb=S.luck; S.luck=Math.min(S.luckMax,S.luck+1); if(S.luck>lb){ logEvent('gain','+ 1'+t('udachi'),invDisplay(item)); showItemNotification(['+ 1'+t('udachi')]); } } // group_107 C1-062: «если вы его берете, то добавьте себе 1 УДАЧУ»
+   logEvent('gain','+ '+invDisplay(item),t('v_meshok'));
+   playSound('item');
+   renderInvModalCurrent();
+@@ -632,9 +656,11 @@ function dropItemModal(idx){ if(S&&S.inventory&&KNOWLEDGE_FLAGS.has(canonItem(S.
+ 
+ function closeInvModal(){
+   document.getElementById('modal-inventory').classList.remove('on');
++  if(S) S.pendingPickup=null; // group_108 C2-008: the dialog is done - group_111 RC-03: cleared before the save, so an F5 after «Готово» does not offer the things again
+   updateHUD();saveGame();
+   const after=window._invModalOnDone; window._invModalOnDone=null; // group_101 E-002
+   if(typeof after==='function'){ try{ after(); }catch(e){} }
++  else refreshChoicesForState(); // group_108 C2-006
+ }
+ 
+ // ── Death Overlay ──
+@@ -908,8 +934,11 @@ function renderGame(opts){
+     }
+     // Lose items
+     if(ai.lose){
+-      ai.lose.forEach(item=>{
+-        const idx=S.inventory.findIndex(it=>canonItem(it)===canonItem(item)); // (auto_items.lose: currently unused in data)
++      ai.lose.forEach(entry=>{
++        // group_107 C1-047 / C1-060: the burnt-out candle (sec.837), the light dropped into the shaft (sec.1174) - {any:[...]}: whichever is held
++        const names=(entry&&typeof entry==='object'&&Array.isArray(entry.any))?entry.any:[entry];
++        const item=names.find(n=>S.inventory.some(it=>canonItem(it)===canonItem(n)));
++        const idx=item===undefined?-1:S.inventory.findIndex(it=>canonItem(it)===canonItem(item));
+         if(idx>=0){
+           notifications.push('− '+invDisplay(S.inventory[idx]));
+           S.inventory.splice(idx,1);
+@@ -992,6 +1021,12 @@ function renderGame(opts){
+     if(ai.luck_sub){S.luck=Math.max(0,S.luck-ai.luck_sub);statNotifs.push('− '+ai.luck_sub+t('udachi'));}
+     if(statNotifs.length>0){updateHUD();saveGame();showItemNotification(statNotifs);}
+   }
++  // group_108 C2-008: a pick-up dialog that a reload interrupted opens again with what was not taken (a trophy offer waits for the win)
++  if(!firstVisit&&S.pendingPickup&&S.pendingPickup.section===S.section&&!(sec.enemies&&sec.enemies.length)&&!document.getElementById('modal-inventory').classList.contains('on')&&!document.getElementById('end-death').classList.contains('on')){
++    const pp=S.pendingPickup; const left=(pp.items||[]).filter(it=>!(it&&it._eaten)&&!S.inventory.some(x=>canonItem(x)===canonItem(it)));
++    if(left.length){ const nx=pp.next; showInventoryModal(left,[]); if(nx){ S.pendingPickup.next=nx; window._invModalOnDone=()=>goTo(nx); saveGame(); } }
++    else { S.pendingPickup=null; saveGame(); if(pp.next){ goTo(pp.next); return; } }
++  } else if(S.pendingPickup&&S.pendingPickup.section!==S.section){ S.pendingPickup=null; }
+   // Betting stake-commit + payout (group_41). Runs EVERY visit (not first-visit
+   // auto_items) because the gambling loop is re-entrant — each round must deduct
+   // the stake and pay out again on revisited commit/outcome paragraphs.
+@@ -1104,7 +1139,7 @@ function getBagSize(){return (S&&typeof S.bagSize==='number'&&S.bagSize>0)?S.bag
+ // RU->slug migration (phase1.5b-5f). itemName(): slug -> Russian display name (passthrough for
+ // unknown / hand-typed strings). invDisplay(): an inventory entry -> display string (resolves the
+ // slug, preserves any food suffix). RU_TO_SLUG/SLUG_TO_RU are generated from items.json.
+-const RU_TO_SLUG={"Золотая змейка":"golden_snake","Череп":"skull","Арбалет":"crossbow","Тайна потайной дверцы":"secret_door","Личинка паука":"spider_larva","Меч «Смерть Орков»":"death_of_orcs","Рыцарский щит":"knight_shield","Арбуз":"melon","Кокос":"coconut","Булочка":"bun","Немного еды":"provisions",
++const RU_TO_SLUG={"Ключ медведя":"bear_key","Ключ «Всё»":"all_key","Незажжённая свеча":"unlit_candle","Глаза Зелёных рыцарей":"knight_eyes","Секрет обращения заклятий":"spell_reflect","Торговец убит":"merchant_dead","Золотая змейка":"golden_snake","Череп":"skull","Арбалет":"crossbow","Тайна потайной дверцы":"secret_door","Личинка паука":"spider_larva","Меч «Смерть Орков»":"death_of_orcs","Рыцарский щит":"knight_shield","Арбуз":"melon","Кокос":"coconut","Булочка":"bun","Немного еды":"provisions",
+   "Яблоко":"apple","Здесь 5 стрел":"arrows_5","Банан":"banana","Медвежий амулет":"bear_amulet",
+   "Шкурка бобра":"beaver_pelt","Клетка для птиц":"birdcage","Здесь 5 чёрных стрел":"black_arrows_5",
+   "Ключ Чёрного замка":"black_castle_key","Чёрная жемчужина":"black_pearl","Книга":"book","Хлеб":"bread",
+@@ -1137,7 +1172,7 @@ const RU_TO_SLUG={"Золотая змейка":"golden_snake","Череп":"sku
+   "Белая стрела":"white_arrow","Целый меч":"whole_sword","Бутылка вина":"wine_bottle",
+   "Красивый кусочек дерева":"wood_piece",
+ };
+-const SLUG_TO_RU={golden_snake:"Золотая змейка",skull:"Череп",crossbow:"Арбалет",secret_door:"Тайна потайной дверцы",spider_larva:"Личинка паука",death_of_orcs:"Меч «Смерть Орков»",knight_shield:"Рыцарский щит",melon:"Арбуз",coconut:"Кокос",bun:"Булочка",provisions:"Немного еды",
++const SLUG_TO_RU={bear_key:"Ключ медведя",all_key:"Ключ «Всё»",unlit_candle:"Незажжённая свеча",knight_eyes:"Глаза Зелёных рыцарей",spell_reflect:"Секрет обращения заклятий",merchant_dead:"Торговец убит",golden_snake:"Золотая змейка",skull:"Череп",crossbow:"Арбалет",secret_door:"Тайна потайной дверцы",spider_larva:"Личинка паука",death_of_orcs:"Меч «Смерть Орков»",knight_shield:"Рыцарский щит",melon:"Арбуз",coconut:"Кокос",bun:"Булочка",provisions:"Немного еды",
+   "apple":"Яблоко","arrows_5":"Здесь 5 стрел","banana":"Банан","bear_amulet":"Медвежий амулет",
+   "beaver_pelt":"Шкурка бобра","birdcage":"Клетка для птиц","black_arrows_5":"Здесь 5 чёрных стрел",
+   "black_castle_key":"Ключ Чёрного замка","black_pearl":"Чёрная жемчужина","book":"Книга","bread":"Хлеб",
+@@ -1170,18 +1205,19 @@ const SLUG_TO_RU={golden_snake:"Золотая змейка",skull:"Череп",
+   "white_arrow":"Белая стрела","whole_sword":"Целый меч","wine_bottle":"Бутылка вина",
+   "wood_piece":"Красивый кусочек дерева",
+ };
+-function canonItem(x){if(x&&typeof x==='object'&&x.kind==='food')return x.id;return RU_TO_SLUG[x]||x;}
++function canonItem(x){if(x&&typeof x==='object'&&(x.kind==='food'||x.kind==='stack'))return x.id;return RU_TO_SLUG[x]||x;}
+ function itemName(x){ const A=(typeof ACTIVE_LOCALE!=='undefined'&&ACTIVE_LOCALE)||null; return (A&&A.items&&A.items[x])||SLUG_TO_RU[x]||x; } // group_84 SA-02: active locale first, Russian fallback
+-function invDisplay(entry){if(entry&&typeof entry==='object'&&entry.kind==='food')return itemName(entry.id)+t('eda_2')+entry.stamina+')';const c=canonItem(entry);if(c==='arrows_5'||c==='black_arrows_5'){const left=(S&&S.arrowsLeft&&typeof S.arrowsLeft[c]==='number')?S.arrowsLeft[c]:5;return itemName(entry)+' ('+left+')';}return itemName(entry);} // group_100: arrows show what is left
+-const ITEM_SIZES={diving_suit:2,flying_carpet:3,whole_sword:0,death_of_orcs:0,knight_shield:0,crossbow:0,water_flask:0}; // group_100: the crossbow hangs on the back, the Orc's flask on the belt (not in the bag) // group_100: the crossbow hangs on the back (weapons are not carried in the bag)
++function invDisplay(entry){if(entry&&typeof entry==='object'&&entry.kind==='food')return itemName(entry.id)+t('eda_2')+entry.stamina+')';if(entry&&typeof entry==='object'&&entry.kind==='stack')return itemName(entry.id)+' \u00d7'+(Number(entry.count)||0);const c=canonItem(entry);if(c==='arrows_5'||c==='black_arrows_5'){const left=(S&&S.arrowsLeft&&typeof S.arrowsLeft[c]==='number')?S.arrowsLeft[c]:5;return itemName(entry)+' ('+left+')';}return itemName(entry);} // group_100: arrows show what is left
++const ITEM_SIZES={diving_suit:2,flying_carpet:3,whole_sword:0,death_of_orcs:0,knight_shield:0,crossbow:0,water_flask:0,signet_ruby:0,signet_emerald:0}; // group_107 C1-056: the signets are worn on the finger // group_100: the crossbow hangs on the back, the Orc's flask on the belt (not in the bag) // group_100: the crossbow hangs on the back (weapons are not carried in the bag)
+ // group_83 PT-01: story flags - hidden, weightless, undroppable state markers kept in the inventory so the
+ // inventory_condition / inventory_missing gates work unchanged (princess awakened, Barlad Dert slain).
+-const STORY_FLAGS=new Set(['princess_awake','barlad_dead','merchant_loot','hyena_met','bear_greeting','pegasus_friend','cliff_circled','vessel_silver_seen','vessel_glass_seen','chest_big_seen','chest_mid_seen','cupboard_seen','study_cupboard','study_door','study_maps','study_mirror']);
++const STORY_FLAGS=new Set(['princess_awake','barlad_dead','merchant_loot','hyena_met','bear_greeting','pegasus_friend','cliff_circled','vessel_silver_seen','vessel_glass_seen','chest_big_seen','chest_mid_seen','cupboard_seen','study_cupboard','study_door','study_maps','study_mirror','merchant_dead']); // group_107 C1-002
+ // group_85 AS-12: knowledge flags - learned facts (passwords, lore, the fish's promise): weightless, mandatory,
+ // undroppable, but listed in the bag so the player can see what they know.
+-const KNOWLEDGE_FLAGS=new Set(['castle_password','mirror_secret','throne_lore','treasure_lore','fish_help','password_evenlo','secret_door']); // group_100: the old man's hidden door (sec.76 -> sec.56 / sec.205)
++const KNOWLEDGE_FLAGS=new Set(['castle_password','mirror_secret','throne_lore','treasure_lore','fish_help','password_evenlo','secret_door','spell_reflect']); // group_107 C1-031: the children's secret (sec.522) // group_100: the old man's hidden door (sec.76 -> sec.56 / sec.205)
+ function getItemSize(name){
+   if(!name) return 1;
++  if(typeof name==='object'&&name.kind==='stack') return Math.ceil((Number(name.count)||0)/4); // group_107: four Green Knight eyes take one place
+   if(typeof STORY_FLAGS!=='undefined'&&STORY_FLAGS.has(canonItem(name))) return 0; // group_83 PT-01 (typeof: harnesses eval this function in isolation)
+   if(typeof KNOWLEDGE_FLAGS!=='undefined'&&KNOWLEDGE_FLAGS.has(canonItem(name))) return 0; // group_85 AS-12
+   // group_81 B-01: numeric-typed lookup - `||1` turned the slotCost:0 armament
+@@ -1210,11 +1246,12 @@ function eatFood(i){
+   playSound('item');
+   showItemNotification(['🍴 '+itemName(clean)+': +'+actual+t('vyn')]);
+   updateHUD();saveGame();
++  refreshChoicesForState(); // group_108 C2-006: eaten food no longer opens a food gate or a stake
+   focusInventoryRow(i); // group_81 CA-09
+ }
+ // group_100 AR-18 (sec.462): «тогда у вас будут две фляги» - the Orc's flask doubles the water: 2 sips per flask.
+ function flaskMax(){ return 2+((S&&S.inventory&&S.inventory.some(it=>canonItem(it)==='water_flask'))?2:0); }
+-function useFlask(){if(!S||S.flask<=0)return;S.flask--;S.stamina=Math.min(S.staminaMax,S.stamina+2);logEvent('gain',t('glotok_iz_flyagi'),t('2_vynoslivosti_ostalos_glotkov')+S.flask+')');updateHUD();saveGame();}
++function useFlask(){if(!S||S.flask<=0)return;S.flask--;S.stamina=Math.min(S.staminaMax,S.stamina+2);logEvent('gain',t('glotok_iz_flyagi'),t('2_vynoslivosti_ostalos_glotkov')+S.flask+')');updateHUD();saveGame();refreshChoicesForState();} // group_108 C2-006
+ function useHealing(){
+   if(!S)return;
+   const remaining=getSpellRemaining('HEALING');
+@@ -1230,6 +1267,7 @@ function useHealing(){
+ // combat_spells_allowed includes 'HEALING'. Caps at staminaMax; refuses at full.
+ function useHealingInCombat(){
+   if(!S)return;
++  if(!combatState||combatDone[S.section]||S.stamina<=0) return; // group_108 C2-010: no healing after the fight or for the dead
+   const remaining=getSpellRemaining('HEALING');
+   if(remaining<=0)return;
+   const log=document.getElementById('combat-log');
+@@ -1249,12 +1287,12 @@ function useHealingInCombat(){
+ function toggleAddItem(){const a=document.getElementById('add-item-area');a.style.display=a.style.display==='none'?'block':'none';}
+ function addItem(){if(!S)return;const inp=document.getElementById('add-item-input');const v=inp.value.replace(/[<>&"'`]/g,'').trim().slice(0,60); /* group_101 E-006: rendered through innerHTML and attributes */
+   if(!v)return;if(getBagUsed()+getItemSize(v)>getBagSize()){bcNotice(t('meshok_polon_3')+getBagSize()+t('mest_2'));return;}
+-  S.inventory.push(v);inp.value='';updateHUD();saveGame();}
++  S.inventory.push(v);inp.value='';updateHUD();saveGame();refreshChoicesForState();} // group_108 C2-006
+ // group_81 CA-09: updateHUD rebuilds #inv-list, destroying the activated button -
+ // land on the equivalent row (or the add-item control) so keyboard users keep their place.
+ function focusInventoryRow(i){ try{ const rows=document.querySelectorAll('#inv-list .inv-item'); const row=rows.length?rows[Math.min(i,rows.length-1)]:null; const b=row&&row.querySelector('button'); if(b){ b.focus({preventScroll:true}); return; } const add=document.getElementById('inv-add-btn'); if(add) add.focus({preventScroll:true}); }catch(e){} }
+ function removeItem(i){ if(S&&S.inventory&&KNOWLEDGE_FLAGS.has(canonItem(S.inventory[i]))) return; // group_85 AS-12
+-if(!S)return;const itm=S.inventory[i];logEvent('loss','− '+invDisplay(itm),t('vybrosheno_iz_meshka'));S.inventory.splice(i,1);forgetArrowCount(itm);updateHUD();saveGame();focusInventoryRow(i);}
++if(!S)return;const itm=S.inventory[i];logEvent('loss','− '+invDisplay(itm),t('vybrosheno_iz_meshka'));S.inventory.splice(i,1);forgetArrowCount(itm);updateHUD();saveGame();refreshChoicesForState();focusInventoryRow(i);} // group_108 C2-006
+ 
+ // ── Choices ──
+ // Spell detection and styling
+@@ -1290,9 +1328,12 @@ function passesInventoryCheck(ch){
+   if(!ch) return true;
+   // group_83 PT-01: negative gate - the choice is offered only while the item / flag is ABSENT
+   // (sec.627/976 «если волшебник жив» -> 1120 disappears once barlad_dead exists).
+-  if(ch.food_offer){ if(!S||!S.inventory||!S.inventory.some(it=>it&&typeof it==='object'&&it.kind==='food')) return false; } /* group_100: «дадите им поесть» needs food */ if(ch.inventory_missing){ if(!S||!S.inventory) return false; const miss=ch.inventory_missing; if(S.inventory.some(it=>canonItem(it)===canonItem(miss))) return false; }
++  if(ch.food_offer){ if(!S||!S.inventory||!S.inventory.some(it=>it&&typeof it==='object'&&it.kind==='food')) return false; } /* group_100: «дадите им поесть» needs food */ if(ch.inventory_missing){ if(!S||!S.inventory) return false; const miss=ch.inventory_missing; const misses=Array.isArray(miss)?miss:[miss]; if(S.inventory.some(it=>misses.some(m=>canonItem(it)===canonItem(m)))) return false; } /* group_107 C1-009: a list - none of them may be held */
+   // group_85 batch 8: a choice retired by canon adjudication keeps its index (choice labels are positional per locale) but never renders
+   if(ch.retired) return false;
++  // group_107: «напиться из твоей фляги» needs water in the flask (C1-018); the children's secret turns back only a spell you know (C1-031)
++  if(ch.flask_condition&&(!S||(S.flask||0)<ch.flask_condition)) return false;
++  if(ch.spell_known&&!(S&&Array.isArray(S.spells)&&S.spells.some(sp=>sp&&sp.id===ch.spell_known))) return false;
+   // group_85 AS-01: origin gate - «если вы пришли с параграфа N» (permissive when the origin is unknown: hash entry, old saves)
+   if(ch.from_section!==undefined&&ch.from_section!==null){ const from=(S&&S.cameFrom!==undefined&&S.cameFrom!==null)?Number(S.cameFrom):null; if(from!==null&&from!==Number(ch.from_section)) return false; }
+   // group_85 AS-02: inventory_all - EVERY listed item / flag must be present (inventory_condition arrays stay OR)
+@@ -1311,7 +1352,7 @@ function passesInventoryCheck(ch){
+   // count-gate). Both are food base-name aware via baseEq/has.
+   if(cond&&typeof cond==='object'&&!Array.isArray(cond)){
+     if(Array.isArray(cond.all)) return cond.all.every(has);
+-    if(cond.item) return S.inventory.filter(it=>baseEq(it,cond.item)).length>=(cond.count||1);
++    if(cond.item) return S.inventory.filter(it=>baseEq(it,cond.item)).reduce((n,it)=>n+((it&&typeof it==='object'&&it.kind==='stack')?(Number(it.count)||0):1),0)>=(cond.count||1); // group_107: a stack counts its pieces
+   }
+   if(Array.isArray(cond)) return cond.some(has);
+   return has(cond);
+@@ -1355,7 +1396,7 @@ function applyChoiceAcquires(ch, onDone){
+   // Hand off to the standard pickup modal so 7-slot overflow logic
+   // is shared with auto_items. The modal's Continue button closes
+   // itself; we wire navigation onto the close-handler via a one-shot.
+-  showInventoryModal(newItems, []);
++  showInventoryModal(newItems, []); if(S&&S.pendingPickup) { S.pendingPickup.next=ch.target; saveGame(); } // group_108 C2-008: where the choice goes on
+   // group_100 AR-19 + group_101 E-002: the continuation is parked, not wired onto a button - closeInvModal() runs it
+   // exactly once whichever way the dialog closes («Готово», Escape, code), so no stale handler can survive.
+   window._invModalOnDone=onDone||null;
+@@ -1410,7 +1451,9 @@ function applyChoiceConsume(ch){
+     // either kind, the sec.300 field watermelon before the sec.389 edible one).
+     for(const name of cu.any){ if(removeOne(name)) break; }
+   } else if(cu&&typeof cu==='object'&&!Array.isArray(cu)&&cu.item){
+-    for(let k=0;k<(cu.count||1);k++){ if(!removeOne(cu.item)) break; }
++    const st=S.inventory.find(it=>it&&typeof it==='object'&&it.kind==='stack'&&canonItem(it)===canonItem(cu.item));
++    if(st){ const n=Math.min(Number(st.count)||0,cu.count||1); st.count=(Number(st.count)||0)-n; if(st.count<=0) S.inventory.splice(S.inventory.indexOf(st),1); if(n>0) removed.push(cu.item); } // group_107 C1-048: the twelve eyes are laid out
++    else for(let k=0;k<(cu.count||1);k++){ if(!removeOne(cu.item)) break; }
+   } else {
+     const list=Array.isArray(cu)?cu:[cu];
+     for(const name of list){ removeOne(name); }
+@@ -1455,13 +1498,21 @@ function riddleHash(s){
+   for(const ch of riddleNorm(s)){ h=(((h<<5)+h)+ch.codePointAt(0))>>>0; }
+   return h;
+ }
++// group_109 C3-FR-001: an answer typed with its article («la toile», «le cimetière», «the web» - as sec.28 teaches them) counts as the bare word;
++// group_111 RC-04: in quotes too («la toile», "the web") - the marks around the answer are not part of it
++function riddleArticleless(s){
++  const raw=String(s||''); let a=0, b=raw.length; const isL=ch=>ch.toLowerCase()!==ch.toUpperCase();
++  while(a<b&&!isL(raw[a])) a++; while(b>a&&!isL(raw[b-1])) b--;
++  const m=raw.slice(a,b).match(/^(?:(?:the|an?|les|le|la|une?|des|du|de\s+la)\s+|(?:de\s+)?l['\u2019]\s*)(.+)$/i);
++  return m?m[1]:null;
++}
+ function localeRiddleTarget(input){
+   const pid=String(S.section);
+   const A=(typeof ACTIVE_LOCALE!=='undefined'&&ACTIVE_LOCALE)||null;
+   const list=(A&&A.riddles&&A.riddles[pid])||(typeof LOCALE_RU!=='undefined'&&LOCALE_RU.riddles&&LOCALE_RU.riddles[pid])||null;
+   if(!list)return null;
+-  const h=riddleHash(input);
+-  for(const e of list){ if(e&&e.h===h&&GD[String(e.target)])return e.target; }
++  const hs=[riddleHash(input)]; const bare=riddleArticleless(input); if(bare) hs.push(riddleHash(bare)); // group_109 C3-FR-001
++  for(const h of hs) for(const e of list){ if(e&&e.h===h&&GD[String(e.target)])return e.target; }
+   return null;
+ }
+ 
+@@ -1469,6 +1520,7 @@ function applyRiddleAnswer(input,riddleConfig){
+   if(!input||!riddleConfig)return;
+   // Locale answer-list path (any language) — checked before the classic sum.
+   const locTarget=localeRiddleTarget(input);
++  if(locTarget&&riddleConfig.requires_flag&&!(S.inventory||[]).some(it=>canonItem(it)===riddleConfig.requires_flag)){ S.riddle_attempts=0; logEvent('loss',t('zagadka_ne_razgadana'),t('paragraf_2')+riddleConfig.fail_target); playSound('death'); goTo(riddleConfig.fail_target); return; } // group_108 C2-014
+   if(locTarget){
+     S.riddle_attempts=0;
+     logEvent('gain',t('zagadka_razgadana'),t('paragraf_2')+locTarget);
+@@ -1750,6 +1802,15 @@ function makeBatchBtn(ch, choiceIndex){
+   const key=S.section+':'+choiceIndex;
+   const done=S.batchPicked&&S.batchPicked[key];
+   const btn=document.createElement('button');btn.className='choice-btn';
++  // group_107 C1-042: a batch of things only (sec.724: the rope and the gold arrow) goes through the pick-up dialog - take either or both,
++  // make room first - and stays on offer until everything in it is in the bag.
++  if((ch.pickup_batch||[]).every(ent=>!(ent&&typeof ent==='object'&&ent.food))){
++    btn.style.borderColor='var(--gold)';btn.style.color='var(--gold)';btn.innerHTML=ch.label;
++    const missing=()=>(ch.pickup_batch||[]).filter(it=>!S.inventory.some(x=>canonItem(x)===canonItem(it)));
++    if(!missing().length){ btn.disabled=true;btn.style.opacity='0.5';btn.innerHTML='\u2713 '+t('sobrano'); return btn; }
++    btn.onclick=()=>{ const m=missing(); if(!m.length) return; showInventoryModal(m,[]); window._invModalOnDone=()=>{ try{ renderChoices(locSec(S.section)); }catch(e){} }; };
++    return btn;
++  }
+   if(done){btn.disabled=true;btn.style.opacity='0.5';btn.innerHTML='\u2713 '+t('sobrano');return btn;}
+   btn.style.borderColor='var(--gold)';btn.style.color='var(--gold)';
+   btn.innerHTML=ch.label;
+@@ -1758,15 +1819,18 @@ function makeBatchBtn(ch, choiceIndex){
+     const taken=[];let skipped=0;
+     (ch.pickup_batch||[]).forEach(ent=>{
+       const v=(typeof ent==='object'&&ent.food)?{kind:'food',id:ent.food,stamina:ent.stamina}:ent;
++      if(typeof v==='string'&&S.inventory.some(x=>canonItem(x)===canonItem(v))) return; // group_107: a thing already in the bag is not taken twice
+       if(free>=getItemSize(v)){S.inventory.push(v);free-=getItemSize(v);taken.push('+ '+invDisplay(v));}
+       else skipped++;
+     });
++    if(!taken.length){ showItemNotification([t('meshok_polon_2')+skipped+t('ne_vzyato')]); return; } // group_107 C1-042: nothing fitted - the offer stays
+     S.batchPicked=S.batchPicked||{};S.batchPicked[key]=true;
+     const msgs=taken.length?taken.slice():[t('meshok_polon_2')+(ch.pickup_batch||[]).length+t('ne_vzyato')];
+     if(skipped&&taken.length)msgs.push(t('meshok_polon_2')+skipped+t('ne_vzyato'));
+     logEvent('gain',t('sobrano')+' ('+taken.length+')','');
+     playSound('item');showItemNotification(msgs);updateHUD();saveGame();
+     btn.disabled=true;btn.style.opacity='0.5';btn.innerHTML='\u2713 '+t('sobrano');
++    const eatSib=btn.nextElementSibling; if(eatSib&&eatSib.dataset&&eatSib.dataset.batchEat) eatSib.remove(); // group_108 C2-011: no idle eat button after the batch is taken
+   };
+   // group_87 PL-37: «съесть их сразу или положить в мешок» - a batch with food also offers eating it on the spot
+   const foods=(ch.pickup_batch||[]).filter(ent=>typeof ent==='object'&&ent.food);
+@@ -1775,14 +1839,17 @@ function makeBatchBtn(ch, choiceIndex){
+   const eat=document.createElement('button'); eat.className='choice-btn';
+   eat.style.borderColor='var(--green)'; eat.style.color='var(--green2)'; eat.style.background='rgba(40,180,100,.08)';
+   const total=foods.reduce((s,f)=>s+(Number(f.stamina)||0),0);
+-  eat.innerHTML='\ud83c\udf74 '+t('syest_srazu')+' (+'+total+t('vyn')+')';
++  eat.innerHTML='\ud83c\udf74 '+t('syest_srazu')+' (+'+total+t('vyn')+')'; eat.dataset.batchEat='1';
+   eat.onclick=()=>{
+     if(S.batchPicked&&S.batchPicked[key]) return; // PL-37
+-    let free=getBagSize()-getBagUsed(); const msgs=[]; let gained=0;
++    let free=getBagSize()-getBagUsed(); const msgs=[]; let gained=0; let skippedE=0;
+     (ch.pickup_batch||[]).forEach(ent=>{
+       if(typeof ent==='object'&&ent.food){ const before=S.stamina; S.stamina=Math.min(S.staminaMax,S.stamina+(Number(ent.stamina)||0)); gained+=S.stamina-before; msgs.push('\ud83c\udf74 '+invDisplay({kind:'food',id:ent.food,stamina:ent.stamina})); }
++      else if(typeof ent==='string'&&S.inventory.some(x=>canonItem(x)===canonItem(ent))){ /* already held */ }
+       else if(free>=getItemSize(ent)){ S.inventory.push(ent); free-=getItemSize(ent); msgs.push('+ '+invDisplay(ent)); }
++      else skippedE++; // group_108 C2-011: a thing that does not fit is reported
+     });
++    if(skippedE) msgs.push(t('meshok_polon_2')+skippedE+t('ne_vzyato'));
+     if(gained>0) msgs.push('+ '+gained+t('vynoslivosti'));
+     S.batchPicked=S.batchPicked||{}; S.batchPicked[key]=true;
+     logEvent('gain',t('syest_srazu')+' (+'+gained+')','');
+@@ -1824,6 +1891,15 @@ function makeChoiceBtn(ch, duringCombat, choiceIndex){
+     return makeBatchBtn(ch, choiceIndex);
+   }
+   const btn=document.createElement('button');btn.className='choice-btn';
++  // group_107 C1-017 / C1-062: the flying carpet / the diving suit instead of the spell - nothing is spent
++  const subst=substituteFor(ch);
++  if(subst){
++    const style=SPELL_STYLE_BY_ID[subst==='carpet'?'LEVITATION':'SWIMMING']||{icon:'\u2728',border:'#8a4dbd',color:'#b070e0',bg:'rgba(140,70,200,.12)'};
++    btn.style.borderColor=style.border;btn.style.color=style.color;btn.style.background=style.bg;
++    btn.textContent=style.icon+' '+ch.label+t(subst==='carpet'?'ui_by_carpet':'ui_by_suit'); btn.dataset.subst=subst;
++    btn.onclick=()=>{ logEvent('gain',t(subst==='carpet'?'ui_carpet_used':'ui_suit_used'),t('paragraf_2')+S.section); applyChoiceGoldCost(ch);applyChoiceConsume(ch);applyChoiceAcquires(ch,()=>goTo(ch.target)); };
++    return btn;
++  }
+   // spell_any: one destination reachable by ANY of several spells (canon
+   // "заклятие X или Y" → single target). Enabled if any listed spell has a
+   // charge; on click, spend ONE charge from the first listed spell that has
+@@ -1841,7 +1917,17 @@ function makeChoiceBtn(ch, duringCombat, choiceIndex){
+       btn.title=t('zaklyatie_nedostupno');btn.setAttribute('aria-disabled','true');
+       btn.onclick=(e)=>{e.preventDefault();};
+     } else {
+-      btn.onclick=()=>{const pick=ids.find(id=>getSpellRemaining(id)>0);useSpell(pick);applyChoiceGoldCost(ch);applyChoiceConsume(ch);applyChoiceAcquires(ch,()=>goTo(ch.target));};
++      // group_107 C1-005 / C1-011: «любое заклятие» - the reader picks which charge goes when several kinds are held
++      btn.onclick=()=>{
++        const go=id=>{useSpell(id);applyChoiceGoldCost(ch);applyChoiceConsume(ch);applyChoiceAcquires(ch,()=>goTo(ch.target));};
++        const held=ids.filter(id=>getSpellRemaining(id)>0); if(held.length<=1){ go(held[0]); return; }
++        const open=btn.nextElementSibling; if(open&&open.classList&&open.classList.contains('spell-pick')){ open.remove(); return; }
++        const box=document.createElement('div'); box.className='spell-pick'; box.setAttribute('role','group'); box.setAttribute('aria-label',t('ui_spell_pick'));
++        const hint=document.createElement('div'); hint.style.cssText='font-size:14px;color:var(--gold);margin:4px 0 6px;'; hint.textContent=t('ui_spell_pick'); box.appendChild(hint);
++        held.forEach(id=>{ const st=SPELL_STYLE_BY_ID[id]||style; const b=document.createElement('button'); b.className='choice-btn'; b.style.borderColor=st.border;b.style.color=st.color;b.style.background=st.bg; b.textContent=st.icon+' '+spellText(id).name+' ['+getSpellRemaining(id)+']'; b.dataset.spell=id; b.onclick=()=>go(id); box.appendChild(b); });
++        const cancel=document.createElement('button'); cancel.className='choice-btn'; cancel.textContent=t('ui_spell_pick_cancel'); cancel.onclick=()=>{ box.remove(); btn.focus(); }; box.appendChild(cancel);
++        btn.after(box); const first=box.querySelector('button'); if(first) first.focus();
++      };
+     }
+     return btn;
+   }
+@@ -1889,12 +1975,16 @@ function makeChoiceBtn(ch, duringCombat, choiceIndex){
+         applyChoiceConsume(ch);
+         applyChoiceAcquires(ch,()=>goTo(ch.target));
+       };
++    } else if(ch.stake_gold){
++      btn.onclick=()=>{ placeGoldStake(ch.stake_gold); goTo(ch.target); }; // group_107 C1-061
+     } else {
+       btn.onclick=()=>{applyChoiceGoldCost(ch);applyChoiceConsume(ch);applyChoiceAcquires(ch,()=>goTo(ch.target));};
+     }
+   }
+   return btn;
+ }
++// group_107 C1-030: a cost paid as the way is taken (sec.468: the lance strikes unless the black pearl acts first)
++(function(){ const orig=makeChoiceBtn; makeChoiceBtn=function(ch,dc,idx){ const b=orig(ch,dc,idx); if(ch&&ch.stamina_cost>0&&b&&b.onclick&&b.getAttribute&&b.getAttribute('aria-disabled')!=='true'){ const inner=b.onclick; b.onclick=function(e){ if(!S) return; S.stamina=Math.max(0,S.stamina-ch.stamina_cost); logEvent('loss','\u2212 '+ch.stamina_cost+t('vynoslivosti'),t('teper')+S.stamina+'/'+S.staminaMax); updateHUD(); saveGame(); showItemNotification(['\u2212 '+ch.stamina_cost+t('vynoslivosti')]); if(S.stamina<=0){ showDeathOverlay(); return; } return inner.call(this,e); }; } return b; }; })();
+ 
+ 
+ let sectionPrepState={};
+@@ -1917,6 +2007,7 @@ function clearCombatExtraButtons(){
+   if(extra) extra.remove();
+   const cond=document.getElementById('combat-condition-btn');
+   if(cond) cond.remove();
++  const flee=document.getElementById('combat-flee-btn'); if(flee) flee.remove(); // group_107
+ }
+ 
+ function setCombatExtraButtons(buttons){
+@@ -2000,6 +2091,7 @@ function updateCombatEnemyDisplay(cs){
+ }
+ 
+ function resumeCanonCombat(){
++  if(combatState&&combatResolved(combatState)){ clearCombatExtraButtons(); endCombat(true); return; } // group_108 C2-012: nobody left to strike
+   clearCombatExtraButtons();
+   const roundBtn=document.getElementById('btn-combat-round');
+   if(roundBtn){
+@@ -2371,7 +2463,7 @@ function renderDiceLoot(sec){
+ //   {multiply:N}-> winnings of N× the gold stake added (stake itself consumed)
+ function applyBetting(sec){
+   if(!S||!sec) return;
+-  const notifs=[];
++  const notifs=[]; const betOffer=[]; // group_107 C1-053: things won are offered through the pick-up dialog
+   // group_85 AS-14: a ledger of betting rounds - a stake is charged once per pending round, a payout once per
+   // round; same-paragraph reloads (or a hash re-entry) neither charge nor pay twice.
+   S.betLedger=S.betLedger||{}; const rid=S.betRoundId||0; const key=String(sec.id);
+@@ -2414,12 +2506,13 @@ function applyBetting(sec){
+       S.bet_stake=null;
+     }
+     if(bp.gold){ S.gold+=bp.gold; notifs.push('+ '+bp.gold+t('zolotyh')); logEvent('gain','+ '+bp.gold+t('zolotyh'),t('vyigrysh_vsego')+S.gold); }
+-    if(bp.items){ bp.items.forEach(it=>{ if(!S.inventory.some(x=>canonItem(x)===canonItem(it))&&getBagUsed()+getItemSize(it)<=getBagSize()){ S.inventory.push(it); notifs.push('+ '+invDisplay(it)); logEvent('gain','+ '+invDisplay(it),t('vyigrysh_3')); } }); }
++    if(bp.items){ bp.items.forEach(it=>{ if(!S.inventory.some(x=>canonItem(x)===canonItem(it))&&!betOffer.some(x=>canonItem(x)===canonItem(it))) betOffer.push(it); }); } // group_107 C1-053: offered, never silently dropped
+     if(bp.food){ let f2=0; bp.food.forEach(f=>{ for(let k=0;k<(f.count||1);k++){ const obj={id:f.name,kind:'food',stamina:f.stamina}; if(getBagUsed()+getItemSize(obj)<=getBagSize()){ S.inventory.push(obj); f2++; } } }); if(f2>0){ notifs.push(t('eda')+f2); logEvent('gain',t('eda')+f2,t('vyigrysh_3')); } }
+     if(bp.flask_zero&&S.inventory.some(it=>canonItem(it)==='water_flask')){ S.inventory.splice(S.inventory.findIndex(it=>canonItem(it)==='water_flask'),1); S.flask=Math.min(S.flask||0,2); notifs.push(t('flyaga_poteryana')); logEvent('loss',t('flyaga_poteryana_2'),t('proigrana_v_igre')); } // group_100 AR-18: the second flask is staked first
+     else if(bp.flask_zero){ if((S.flask||0)>0){ S.flask=0; notifs.push(t('flyaga_poteryana')); logEvent('loss',t('flyaga_poteryana_2'),t('proigrana_v_igre')); } }
+   }
+-  if(notifs.length>0){ playSound('item'); showItemNotification(notifs,t('igra_v_kosti')); updateHUD(); saveGame(); }
++  if(betOffer.length){ updateHUD(); saveGame(); showInventoryModal(betOffer, notifs); }
++  else if(notifs.length>0){ playSound('item'); showItemNotification(notifs,t('igra_v_kosti')); updateHUD(); saveGame(); }
+ }
+ 
+ // §1212 stake-any-item picker (group_41). A general inventory-select primitive:
+@@ -2431,7 +2524,8 @@ function renderStakePicker(sec){
+   const list=document.getElementById('c-list'); if(!list) return;
+   list.innerHTML='';
+   // group_87 PL-38: flags are not things in the bag - never stakeable
+-  const items=((S&&S.inventory)?S.inventory:[]).filter(it=>!STORY_FLAGS.has(canonItem(it))&&!KNOWLEDGE_FLAGS.has(canonItem(it)));
++  const excl=new Set((sec.stake_exclude||[]).map(canonItem)); // group_107 C1-024 / C1-061: «Печень дракона — сущий яд для Гоблинов»
++  const items=((S&&S.inventory)?S.inventory:[]).filter(it=>!STORY_FLAGS.has(canonItem(it))&&!KNOWLEDGE_FLAGS.has(canonItem(it))&&!excl.has(canonItem(it))&&!(it&&typeof it==='object'&&it.kind==='stack'));
+   const rollTarget=sec.stake_roll_target||910;
+   const hint=document.createElement('div');
+   hint.style.cssText='font-size:14px;color:var(--gold);margin:4px 0 8px;letter-spacing:.06em;';
+@@ -2442,6 +2536,7 @@ function renderStakePicker(sec){
+     b.style.borderColor='var(--gold)';b.style.color='var(--gold)';b.style.background='rgba(212,175,55,.10)';
+     b.textContent=t('postavit')+invDisplay(item);
+     b.onclick=()=>{
++      S.betRoundId=(S.betRoundId||0)+1; // group_107: a new stake opens a new betting round (its payout is paid once)
+       S.bet_stake={kind:'item',name:item};
+       const idx=S.inventory.findIndex(it=>canonItem(it)===canonItem(item));
+       if(idx>=0) S.inventory.splice(idx,1);
+@@ -2461,16 +2556,107 @@ function renderStakePicker(sec){
+ // group_105 GAME-03: the canon's victory rewards and costs that are not items (sec.486 one gold and -1 Luck, sec.1050 +1 Luck)
+ // land after the win, once per paragraph (S.postCombatDone), and are shown with the trophy offer.
+ function postCombatStats(pci){ const pn=[]; if(!pci||!S) return pn; if(pci.gold>0){ S.gold=(S.gold||0)+pci.gold; pn.push('+ '+pci.gold+t('zolotyh')); logEvent('gain','+ '+pci.gold+t('zolotyh'),t('vsego')+S.gold); } if(pci.luck_add>0){ const lb=S.luck; S.luck=Math.min(S.luckMax,S.luck+pci.luck_add); const inc=S.luck-lb; if(inc>0) pn.push('+ '+inc+t('udachi')); } if(pci.luck_sub>0){ S.luck=Math.max(0,S.luck-pci.luck_sub); pn.push('− '+pci.luck_sub+t('udachi')); } if(pn.length){ updateHUD(); saveGame(); } return pn; }
++// ── group_107 (Gemini 4 Carbon, Track 1): powers of the remake's items and small helpers of the repairs ──
++// The flying carpet stands in for a Levitation spell and the diving suit for a Swimming spell wherever a way on asks for that spell
++// (sec.227 «вместо заклятия Левитации», sec.1214 «плыть через любую водную преграду»); a payment or a trick in spells
++// (no_substitute) and a paragraph that names its own diving-suit way take no substitute. Nothing is spent.
++function substituteFor(ch){
++  if(!ch||ch.no_substitute||!S||!Array.isArray(S.inventory)) return null;
++  const ids=ch.spell?[ch.spell]:(Array.isArray(ch.spell_any)?ch.spell_any:[]);
++  const has=id=>S.inventory.some(it=>canonItem(it)===id);
++  if(ids.includes('LEVITATION')&&has('flying_carpet')) return 'carpet';
++  if(ids.includes('SWIMMING')&&has('diving_suit')){ const own=GD[String(S.section)]; if(!(own&&(own.choices||[]).some(c=>c.inventory_condition==='diving_suit'))) return 'suit'; }
++  return null;
++}
++function choiceSpellReady(c){
++  if(substituteFor(c)) return true;
++  if(c.spell&&getSpellRemaining(c.spell)<=0) return false;
++  if(Array.isArray(c.spell_any)&&!c.spell_any.some(id=>getSpellRemaining(id)>0)) return false;
++  if(Array.isArray(c.spell_gate)&&!c.spell_gate.some(id=>getSpellRemaining(id)>0)) return false;
++  return true;
++}
++// C1-015: a failed one-sided luck check still leaves a rescue that needs no Luck (sec.203: the goldfish, «прибавьте 15»)
++function luckRescue(sec){ return !!(sec&&(sec.choices||[]).some(c=>!c.luck_type&&!c.post_combat&&!c.combat_condition&&passesInventoryCheck(c)&&passesGoldCheck(c)&&choiceSpellReady(c))); }
++// C1-061: «поставить деньги» commits a gold stake before the roll (a betting round of its own, like set_stake)
++function placeGoldStake(amt){
++  if(!S) return; S.betLedger=S.betLedger||{}; S.betRoundId=(S.betRoundId||0)+1;
++  S.gold=Math.max(0,(S.gold||0)-amt); S.bet_stake={kind:'gold',amount:amt};
++  logEvent('loss',t('stavka_2')+amt+t('zolotyh'),t('na_konu_ostalos')+S.gold); updateHUD(); saveGame();
++}
++// C1-029 / C1-048: the black pearl (sec.457) - every Green Knight it strikes leaves an eye; four eyes take one place in the bag;
++// the pearl works until twelve eyes have been collected.
++function pearlActive(){ return !!(S&&Array.isArray(S.inventory)&&S.inventory.some(it=>canonItem(it)==='black_pearl')&&(S.pearlEyes||0)<12); }
++function grantKnightEyes(n){
++  const notes=[]; const give=Math.max(0,Math.min(n,12-(S.pearlEyes||0)));
++  let st=S.inventory.find(it=>it&&typeof it==='object'&&it.kind==='stack'&&it.id==='knight_eyes');
++  const cur=st?(Number(st.count)||0):0; const base=getBagUsed()-(st?getItemSize(st):0); let take=give;
++  while(take>0&&base+Math.ceil((cur+take)/4)>getBagSize()) take--;
++  if(take>0){ if(!st){ st={id:'knight_eyes',kind:'stack',count:0}; S.inventory.push(st); } st.count=cur+take; S.pearlEyes=(S.pearlEyes||0)+take; notes.push(t('ui_eyes_gain')+take); logEvent('gain',t('ui_eyes_gain')+take,t('v_meshke_3')+getBagUsed()+'/'+getBagSize()); }
++  if(give>take) notes.push(t('meshok_polon_2')+(give-take)+t('ne_vzyato'));
++  if((S.pearlEyes||0)>=12) notes.push(t('ui_eyes_left'));
++  return notes;
++}
++function usePearl(sec){
++  if(!S||!sec||!sec.pearl||!pearlActive()) return;
++  const notes=[t('ui_pearl_log')].concat(grantKnightEyes(sec.pearl.eyes||1));
++  logEvent('combat',t('ui_pearl_log'),t('paragraf_2')+S.section); playSound('victory'); updateHUD(); saveGame(); showItemNotification(notes);
++  if(sec.pearl.to){ goTo(sec.pearl.to); return; }
++  S.powerAt={sec:S.section,kind:'pearl'}; combatDone[S.section]=true; S.combatCondMet=S.combatCondMet||{}; S.combatCondMet[S.section]=true; saveGame();
++  renderChoices(sec);
++}
++// C1-007: the copper ring (sec.88) - invisible to the living, the hero walks past a fight that bars the way (sec.ring_pass: its ways on);
++// spirits and ghosts, traps, water and Barlad Dert are not passed (those fights carry no ring_pass).
++function ringHeld(){ return !!(S&&Array.isArray(S.inventory)&&S.inventory.some(it=>canonItem(it)==='ring')); }
++function useRing(sec){
++  if(!S||!sec||!Array.isArray(sec.ring_pass)||!ringHeld()) return;
++  S.powerAt={sec:S.section,kind:'ring'}; logEvent('combat',t('ui_ring_log'),t('paragraf_2')+S.section); saveGame(); showItemNotification([t('ui_ring_log')]);
++  renderChoices(sec);
++}
++// draws the pearl / ring buttons; returns true when the ring has already taken the hero past the fight (only its ways on are drawn)
++function renderItemPowers(sec,list){
++  const pa=S&&S.powerAt, here=!!(pa&&pa.sec===S.section);
++  if(here&&pa.kind==='ring'&&Array.isArray(sec.ring_pass)){
++    sec.ring_pass.forEach(tg=>{
++      const idx=(sec.choices||[]).findIndex(c=>c.target===tg); const ch=idx>=0?sec.choices[idx]:null;
++      if(ch&&!(passesInventoryCheck(ch)&&passesGoldCheck(ch))) return; // group_111 RC-01: a way on keeps its own condition - the ring passes the fight, it does not lend the gear (sec.182 → 1004 needs the diving suit)
++      if(ch&&(ch.spell||ch.spell_any||ch.inventory_condition||ch.inventory_all)){ const c2=Object.assign({},ch); delete c2.acquires; delete c2.post_combat; if(ch.spell||ch.spell_any) delete c2.consume_on_use; list.appendChild(makeChoiceBtn(c2,false,idx)); return; }
++      const b=document.createElement('button'); b.className='choice-btn'; b.textContent='\u{1F48D} '+t('ui_ring_pass')+' ('+tg+')'; b.dataset.target=String(tg); b.onclick=()=>goTo(tg); list.appendChild(b);
++    });
++    return true;
++  }
++  const fight=!!(sec.enemies&&sec.enemies.length), won=fight&&!!combatDone[S.section];
++  if(sec.pearl&&pearlActive()&&!won){ const b=document.createElement('button'); b.className='choice-btn'; b.style.borderColor='#6b6b8a'; b.style.color='#c9c9e8'; b.textContent=t('ui_pearl_btn')+(sec.pearl.to?' ('+sec.pearl.to+')':''); b.dataset.power='pearl'; if(sec.pearl.to) b.dataset.target=String(sec.pearl.to); b.onclick=()=>usePearl(sec); list.appendChild(b); }
++  if(Array.isArray(sec.ring_pass)&&ringHeld()&&fight&&!won){ const b=document.createElement('button'); b.className='choice-btn'; b.style.borderColor='#b87333'; b.style.color='#e0a46a'; b.textContent=t('ui_ring_btn'); b.dataset.power='ring'; b.onclick=()=>useRing(sec); list.appendChild(b); }
++  return false;
++}
++// C1-028: «во время битвы можете попытаться убежать» - the flee exit stays at hand inside the fight (the usual 2 STAMINA)
++function addFleeButton(){
++  const old=document.getElementById('combat-flee-btn'); if(old) old.remove();
++  const cs=combatState, sec=cs&&cs.sec; if(!sec||!S) return;
++  const ch=(sec.choices||[]).find(c=>c.flee===true&&!c.combat_condition&&passesInventoryCheck(c)); if(!ch) return;
++  const b=document.createElement('button'); b.id='combat-flee-btn'; b.className='btn btn-s'; b.style.cssText='margin-top:10px;';
++  b.textContent=t('ui_flee_btn')+(ch.label||('('+ch.target+')'));
++  const bsec=S.section; b.onclick=()=>{
++    if(!S||S.section!==bsec||combatState!==cs) return;
++    S.stamina=Math.max(0,S.stamina-2); updateHUD(); saveGame(); showItemNotification([t('2_vynoslivosti_begstvo_iz_boya')]);
++    document.getElementById('modal-combat').classList.remove('on'); b.remove();
++    if(S.stamina<=0){ showDeathOverlay(); return; }
++    goTo(ch.target);
++  };
++  const round=document.getElementById('btn-combat-round'); if(round&&round.parentElement) round.parentElement.appendChild(b);
++}
+ function renderChoices(sec){
+   const list=document.getElementById('c-list');list.innerHTML='';
+   // group_81 B-07: a resolved luck roll is persisted (S.luckChecks) so an F5 before
+   // choosing cannot reroll it - restore it into the runtime maps before the branches.
+   if(sec.has_luck&&!luckDone[S.section]&&S.luckChecks&&S.luckChecks[String(S.section)]&&!S.luckChecks[String(S.section)].scripted){ luckDone[S.section]=true; luckResult[S.section]=S.luckChecks[String(S.section)].lucky?'lucky':'unlucky'; }
++  if(S&&S.powerAt&&S.powerAt.sec===S.section&&S.powerAt.kind==='pearl') combatDone[S.section]=true; // group_107: the pearl's knights stay dead after a reload
+   const hasPendingCombat=sec.enemies&&sec.enemies.length>0&&!combatDone[S.section];
+   const combatWon=sec.enemies&&sec.enemies.length>0&&combatDone[S.section];
+   const hasPendingLuck=sec.has_luck&&!luckDone[S.section];
+ 
+   if(hasPendingCombat){
++    if(renderItemPowers(sec,list)) return; // group_107: the copper ring and the black pearl
+     if(renderCanonCombatChoices(sec,list)) return;
+     const btn=document.createElement('button');btn.className='choice-btn';
+     btn.style.borderColor='var(--red)';btn.style.color='var(--red2)';
+@@ -2488,11 +2674,12 @@ function renderChoices(sec){
+ 
+   if(combatWon){
+     // group_87 PL-20: trophies granted after the victory, once per paragraph
++    if(sec.post_combat_items&&S.postCombatDone&&S.postCombatDone[S.section]&&S.pendingPickup&&S.pendingPickup.section===S.section&&!document.getElementById('modal-inventory').classList.contains('on')){ const left=(S.pendingPickup.items||[]).filter(it=>!(it&&it._eaten)&&!S.inventory.some(x=>canonItem(x)===canonItem(it))); if(left.length) showInventoryModal(left,[]); else S.pendingPickup=null; } // group_108 C2-008: trophies a reload interrupted
+     if(sec.post_combat_items){ S.postCombatDone=S.postCombatDone||{}; if(!S.postCombatDone[S.section]){ S.postCombatDone[S.section]=true; saveGame(); const pci=sec.post_combat_items; const offered=(pci.items||[]).map(v=>(v&&typeof v==='object'&&v.food)?{kind:'food',id:v.food,stamina:v.stamina}:v); const newItems=offered.filter(item=>!S.inventory.some(it=>canonItem(it)===canonItem(item))); const pn=postCombatStats(pci); /* group_105 GAME-03 */ if(newItems.length) showInventoryModal(newItems,pn); else if(pn.length){ playSound('item'); showItemNotification(pn); } } }
+     // After winning: show post-combat + non-spell, hide spell/luck/combat-condition
+     sec.choices.forEach((ch,idx)=>{
+       // group_87 PL-43: spell exits survive the victory (their charges gate them); PL-52: a condition exit after a full win reads «Продолжить».
+-      if(!ch.luck_type && (!ch.combat_condition || (S.combatCondMet&&S.combatCondMet[S.section])) && passesInventoryCheck(ch) && passesGoldCheck(ch)){
++      if(!ch.luck_type && (ch.post_combat || (ch.combat_condition && S.combatCondMet&&S.combatCondMet[S.section])) && passesInventoryCheck(ch) && passesGoldCheck(ch)){ // group_108 C2-007: the ways before the fight are gone
+         const b=makeChoiceBtn(ch, false, idx); if(ch.combat_condition) b.textContent=t('prodolzhit')+' ('+ch.target+')'; list.appendChild(b);
+       }
+     });
+@@ -2551,6 +2738,7 @@ function renderChoices(sec){
+     return;
+   }
+ 
++  renderItemPowers(sec,list); // group_107: the pearl at sec.468
+   nonLuckChoices.forEach(e=>list.appendChild(makeChoiceBtn(e.ch,false,e.idx)));
+ }
+ 
+@@ -2558,6 +2746,7 @@ function goTo(id){
+   if(!S)return;try{ bcStopSpeech(); }catch(e){} S.cameFrom=S.section; /* group_85 AS-01 */ S.section=id;
+   combatDone={};luckDone={};luckResult={};sectionPrepState={};
+   S.luckChecks={}; // group_81 B-07: a persisted luck roll belongs to the paragraph being left
++  S.powerAt=null; // group_107: the ring's passage and the pearl's dead knights belong to the paragraph being left
+   S.pendingDiceRoll=null; // group_85 AS-14
+   renderGame();
+   try{ bcVoiceAutoRead(); }catch(e){} // group_88 V-01
+@@ -2584,7 +2773,7 @@ function startCombat(enemies,sec){
+   const pb=(S&&S.pending_combat_buff)||null;
+   const pendingBuff=(pb&&typeof pb==='object')?((pb.section===S.section)?pb.mod:null):pb;
+   if(S)S.pending_combat_buff=null;
+-  const pModInit=pMod+(pendingBuff==='PLAYER_MINUS2'?-2:0);
++  const pModInit=pMod+(pendingBuff==='PLAYER_MINUS2'?-2:0)+(pendingBuff==='REFLECT_WEAKNESS'?-pMod:0); // group_107 C1-031: the spy's Weakness turned back - off you, onto him
+   combatState={
+     enemies:enemies.map((e,idx)=>(e=(e&&e.mirror_hero&&S)?Object.assign({},e,{skill:S.skill,stamina:Math.max(1,S.stamina)}):e /* group_100: sec.239 - your own Copy has your SKILL and STAMINA */,{...e,rawName:e.name,name:enemyName(e.name),hp:((idx===0&&S&&S.carryOver&&S.carryOver.to===S.section&&typeof S.carryOver.hp==='number')?Math.max(1,Math.min(e.stamina,S.carryOver.hp)):e.stamina) /* group_87 PL-41 */,dmg:e.damage||2,active:!(((script==='sec1175_canon_orcs'||script==='sec131_eagle_joins') && idx>0) || e.joins!==undefined),fled:false})),
+     round:0,
+@@ -2592,7 +2781,7 @@ function startCombat(enemies,sec){
+     sec:sec,
+     playerMod:pModInit,
+     forceBuff:(pendingBuff==='FORCE'),  // group_19 FORCE whole-combat +2; R2-3 may pre-set via bridge
+-    weaknessDebuff:false,  // group_19: WEAKNESS spell active for whole combat (-2 enemy attack)
++    weaknessDebuff:(pendingBuff==='REFLECT_WEAKNESS'),  // group_19: WEAKNESS spell active for whole combat (-2 enemy attack); group_107: or turned back on the enemy
+     enemyAttackMod:(pendingBuff==='ENEMY_PLUS2'?2:0),  // R2-3 §865 Force-backfire: enemy +2 whole combat
+     pendingWeakPick:(pendingBuff==='ENEMY_WEAK_PICK'),  // G-06: targeted -2, lands on the selected enemy at round 1
+     special:script==='sec1175_canon_orcs'?{type:'sec1175',reinforcementsJoined:false,firstDeathHandled:false,luckChecked:false}:(script==='sec131_eagle_joins'?{type:'sec131',reinforcementsJoined:false}:null)
+@@ -2629,6 +2818,7 @@ function startCombat(enemies,sec){
+   if(combatState.enemyAttackMod){
+     document.getElementById('combat-log').innerHTML+=`<div style="color:var(--red2);margin-bottom:8px;">${t('zaklyatie_obratilos_protiv_vas_s')}${combatState.enemyAttackMod}${t('do_konca_boya')}</div>`;
+   }
++  if(pendingBuff==='REFLECT_WEAKNESS'){ document.getElementById('combat-log').innerHTML+=`<div style="color:var(--gold);margin-bottom:8px;">${t('ui_reflect_log')}</div>`; } // group_107
+   if(script==='sec1175_canon_orcs'){
+     document.getElementById('combat-log').innerHTML+=`<div style="color:var(--gold);margin-bottom:8px;">${t('snachala_vy_srazhaetes_tolko_s_p')}</div>`;
+   }
+@@ -2779,6 +2969,7 @@ function updateCombatConditionButtons(cs){
+   if(old)old.remove();
+   if(!cs||!combatState||cs!==combatState)return;
+   if(combatResolved(cs))return;
++  if(cs.special&&cs.special.type==='sec1175'&&!cs.special.luckChecked&&document.getElementById('combat-buttons-extra')&&cs.enemies[2]&&(cs.enemies[2].hp<=0||cs.enemies[2].fled)){ cs.special.luckChecked=true; resumeCanonCombat(); } // group_108 C2-012: the third Orc is already down - no luck to spend on scaring him off
+   if(!cs.sec||!cs.sec.choices)return;
+   const log=document.getElementById('combat-log');
+   cs.sec.choices.forEach(ch=>{
+@@ -2957,7 +3148,7 @@ function endCombat(won){
+   const larvaBtnEnd=document.getElementById('btn-larva');
+   if(larvaBtnEnd)larvaBtnEnd.style.display='none';
+   const snakeBtnEnd=document.getElementById('btn-snake'); if(snakeBtnEnd)snakeBtnEnd.style.display='none'; // group_97 PL-01
+-  const xbBtnEnd=document.getElementById('btn-crossbow'); if(xbBtnEnd)xbBtnEnd.style.display='none'; // group_100
++  const xbBtnEnd=document.getElementById('btn-crossbow'); if(xbBtnEnd)xbBtnEnd.style.display='none'; ['btn-heal-spell','btn-indifference-spell'].forEach(id=>{ const b=document.getElementById(id); if(b) b.style.display='none'; }); /* group_108 C2-010 */ const flBtnEnd=document.getElementById('combat-flee-btn'); if(flBtnEnd) flBtnEnd.remove(); // group_107 C1-028 / group_100
+   if(won){
+     playSound('victory');
+     const _csec=GD[S.section];
+@@ -3051,7 +3242,7 @@ function endCombatRouted(target,msgKey){
+   combatDone[S.section]=true;
+   clearCombatExtraButtons();
+   const log=document.getElementById('combat-log');
+-  ['btn-copy-spell','btn-summon-ally','btn-summon-ally2','btn-force-spell','btn-weakness-spell','btn-larva','btn-snake','btn-crossbow','btn-indifference-spell'].forEach(id=>{const b=document.getElementById(id);if(b)b.style.display='none';});
++  ['btn-copy-spell','btn-summon-ally','btn-summon-ally2','btn-force-spell','btn-weakness-spell','btn-larva','btn-snake','btn-crossbow','btn-indifference-spell','btn-heal-spell'].forEach(id=>{const b=document.getElementById(id);if(b)b.style.display='none';}); // group_108 C2-010
+   log.innerHTML+=`<div style="color:var(--red2);font-weight:bold;margin-top:8px">${t(msgKey)}</div>`;
+   logEvent('combat',t(msgKey),t('raundov')+(combatState?combatState.round:0));
+   const b=document.getElementById('btn-combat-round');
+@@ -3410,7 +3601,7 @@ function doLuckCheck(sec){
+       const hasLucky=sec.choices.some(c=>c.luck_type==='lucky');
+       const hasUnlucky=sec.choices.some(c=>c.luck_type==='unlucky');
+       // Pure luck-to-death sections often only encode the lucky escape paragraph.
+-      if(lr==='unlucky' && hasLucky && !hasUnlucky){
++      if(lr==='unlucky' && hasLucky && !hasUnlucky && !luckRescue(sec)){ // group_107 C1-015: unless a rescue without luck is at hand
+         const btn=document.createElement('button');btn.className='btn btn-s';
+         btn.style.cssText='margin:8px;font-size:18px;padding:12px 24px;';
+         btn.textContent=t('konec_priklyucheniya');
+@@ -3474,7 +3665,7 @@ window.onload=()=>{
+   const h=location.hash.substring(1);
+   if(h&&parseInt(h)>0&&GD[h]){
+     const sv=loadGame();
+-    if(sv){S=sv;const tgt=parseInt(h);if(S.section!==tgt)S.luckChecks={}; /* group_82 CB-04: a luck record belongs to the paragraph it was rolled on */ S.section=tgt;showScr('game');renderGame();}
++    if(sv){S=sv;const tgt=parseInt(h);if(S.section!==tgt){ S.luckChecks={}; S.cameFrom=null; S.pendingDiceRoll=null; S.powerAt=null; } /* group_108 C2-004: an unknown origin keeps sec.146 open */ /* group_82 CB-04: a luck record belongs to the paragraph it was rolled on */ S.section=tgt;showScr('game');renderGame();}
+     else{S=initState(t('tester'),12,24,12,[{id:'FIRE',remaining:2},{id:'HEALING',remaining:2},{id:'FORCE',remaining:2},{id:'WEAKNESS',remaining:2},{id:'COPY',remaining:1},{id:'SWIMMING',remaining:1}]);S.section=parseInt(h);showScr('game');renderGame();}
+   }
+ };
+diff --git a/src/game_shell_top.html b/src/game_shell_top.html
+index 315cad8..322e511 100644
+--- a/src/game_shell_top.html
++++ b/src/game_shell_top.html
+@@ -586,7 +586,7 @@ button,.choice-btn,.visual-pill,.combat-enemy,.hud-btn,.inv-eat,.inv-remove{-web
+     <button type="button" class="speak-btn" id="btn-speak-preface" data-src="preface-text" onclick="bcSpeakToggle(this.dataset.src)" aria-pressed="false" aria-label="Озвучить параграф" data-i18n-aria="ui_btn_speak" style="display:none">🔊</button></div>
+ <div class="s-text" style="font-size:21px;line-height:1.8;color:var(--parchment);" id="preface-text"></div>
+     <div style="margin-top:24px;text-align:center;">
+-      <button class="btn btn-s" onclick="showScr('spells')">← К выбору заклятий</button>
++      <button class="btn btn-s" onclick="showScr('spells')" data-i18n="ui_btn_back_to_spells">← К выбору заклятий</button>
+       <button class="btn btn-p" id="btn-start-from-preface" data-i18n="ui_btn_start_preface">Начать игру ⚔</button>
+     </div>
+   </div>
+@@ -753,14 +753,14 @@ button,.choice-btn,.visual-pill,.combat-enemy,.hud-btn,.inv-eat,.inv-remove{-web
+ <div class="end-overlay" id="end-death" role="dialog" aria-modal="true" aria-labelledby="death-title">
+   <div class="end-title death" id="death-title" data-i18n="ui_death_title">† Гибель</div>
+   <p class="end-text" id="death-text">Ваше путешествие окончено. Зачарованный лес поглотил ещё одного смельчака…</p>
+-  <button class="btn btn-p" onclick="localStorage.removeItem(SAVE_KEY);history.replaceState(null,'',location.pathname);location.reload()" data-i18n="ui_btn_restart">Начать заново</button>
++  <button class="btn btn-p" onclick="restartClean()" data-i18n="ui_btn_restart">Начать заново</button>
+ </div>
+ 
+ <!-- WIN -->
+ <div class="end-overlay" id="end-win" role="dialog" aria-modal="true" aria-labelledby="win-title">
+   <div class="end-title win" id="win-title" data-i18n="ui_win_title">✦ Победа!</div>
+   <p class="end-text" data-i18n="ui_win_text">Барлад Дэрт повержен! Принцесса свободна! Слава вам, герой!</p>
+-  <button class="btn btn-p" onclick="localStorage.removeItem(SAVE_KEY);history.replaceState(null,'',location.pathname);location.reload()" data-i18n="ui_btn_play_again">Играть снова</button>
++  <button class="btn btn-p" onclick="restartClean()" data-i18n="ui_btn_play_again">Играть снова</button>
+ </div>
+ 
+ <!-- EVENT LOG -->
+@@ -847,7 +847,7 @@ button,.choice-btn,.visual-pill,.combat-enemy,.hud-btn,.inv-eat,.inv-remove{-web
+       <div id="voice-openai" style="display:none">
+         <label><span data-i18n="ui_voice_key">Ключ API OpenAI</span> <input type="password" id="voice-key" autocomplete="off" spellcheck="false" placeholder="sk-…" onchange="voiceMenuChanged()" aria-label="Ключ API OpenAI" data-i18n-aria="ui_voice_key"></label>
+         <div class="voice-hint" data-i18n="ui_voice_key_hint">Ключ хранится только в этом браузере</div>
+-        <label><span data-i18n="ui_voice_voice">Голос</span> <select id="voice-openai-voice" onchange="voiceMenuChanged()" aria-label="Голос OpenAI"><option value="onyx">onyx</option><option value="ash">ash</option><option value="echo">echo</option><option value="fable">fable</option><option value="alloy">alloy</option><option value="sage">sage</option><option value="nova">nova</option><option value="shimmer">shimmer</option><option value="coral">coral</option></select></label>
++        <label><span data-i18n="ui_voice_voice">Голос</span> <select id="voice-openai-voice" onchange="voiceMenuChanged()" aria-label="Голос OpenAI" data-i18n-aria="ui_voice_openai_voice"><option value="onyx">onyx</option><option value="ash">ash</option><option value="echo">echo</option><option value="fable">fable</option><option value="alloy">alloy</option><option value="sage">sage</option><option value="nova">nova</option><option value="shimmer">shimmer</option><option value="coral">coral</option></select></label>
+         <label><span data-i18n="ui_voice_model">Модель</span> <select id="voice-openai-model" onchange="voiceMenuChanged()" aria-label="Модель" data-i18n-aria="ui_voice_model"><option value="gpt-4o-mini-tts">gpt-4o-mini-tts</option><option value="tts-1">tts-1</option><option value="tts-1-hd">tts-1-hd</option></select></label>
+       </div>
+       <label id="voice-device"><span data-i18n="ui_voice_voice">Голос</span> <select id="voice-select" onchange="voiceMenuChanged()" aria-label="Голос" data-i18n-aria="ui_voice_voice"></select></label>
+@@ -859,7 +859,7 @@ button,.choice-btn,.visual-pill,.combat-enemy,.hud-btn,.inv-eat,.inv-remove{-web
+       <span data-i18n="ui_menu_import">📂 Импорт сохранения</span>
+       <input type="file" accept=".json" class="sr-only" onchange="importSave(event)">
+     </label>
+-    <button class="btn btn-d menu-btn" onclick="bcConfirm(t('ui_confirm_new_game'),function(){localStorage.removeItem(SAVE_KEY);history.replaceState(null,'',location.pathname);location.reload();})" data-i18n="ui_menu_new_game">🗑 Новая игра</button>
++    <button class="btn btn-d menu-btn" onclick="bcConfirm(t('ui_confirm_new_game'),function(){restartClean();})" data-i18n="ui_menu_new_game">🗑 Новая игра</button>
+     <button class="btn btn-s menu-btn" onclick="closeModal('overlay-menu')" data-i18n="ui_btn_menu_close">← Закрыть</button>
+   </div>
+ </div>
+diff --git a/src/map_module.js b/src/map_module.js
+index 99a26a2..9e6773c 100644
+--- a/src/map_module.js
++++ b/src/map_module.js
+@@ -1,7 +1,7 @@
+ (function(){
+   if(window.__BC_GAME_MAP_PATCH_V1__) return; window.__BC_GAME_MAP_PATCH_V1__=true;
+ 
+-  const BC_MAP_DEF = {"meta": {"name": "blackcastle_game_map_metadata_v1", "format": "json", "version": 1, "coordinate_space": "pixels", "chosen_format_reason": "JSON easiest for runtime JS, version control, fog-of-war state sync, and SVG/canvas rendering.", "notes": ["Это production-ready starter metadata для realtime карты.", "Карта разбита на слои: внешний мир, подходы к замку, внутренние уровни замка.", "На развилке показываются stub-сегменты непроверенных дорог, если узел уже открыт."]}, "layers": {"overworld": {"title": "vneshniy_mir", "width": 1600, "height": 1000, "theme": "forest"}, "castle_exterior": {"title": "podhody_k_zamku", "width": 1200, "height": 900, "theme": "castle"}, "castle_interior": {"title": "vnutrennie_urovni_zamka", "width": 1600, "height": 1200, "theme": "dungeon"}}, "nodes": [{"id": "ow_start_road", "layer": "overworld", "title": "startovaya_doroga", "kind": "crossroad", "x": 140, "y": 820, "paragraph_refs": [1, 14], "tags": ["road", "start"], "icon": "road"}, {"id": "ow_hill_fork", "layer": "overworld", "title": "razvilka_u_holma", "kind": "fork", "x": 260, "y": 720, "paragraph_refs": [14, 17], "tags": ["road", "fork"], "icon": "fork"}, {"id": "ow_merchant_hut", "layer": "overworld", "title": "lesnoy_torgovec", "kind": "house", "x": 430, "y": 630, "paragraph_refs": [132, 381], "tags": ["house", "merchant"], "icon": "house"}, {"id": "ow_speaking_cottage", "layer": "overworld", "title": "govoryaschiy_domik", "kind": "house", "x": 300, "y": 470, "paragraph_refs": [163], "tags": ["house", "magic"], "icon": "house"}, {"id": "ow_forest_crossroads", "layer": "overworld", "title": "lesnoy_perekrestok", "kind": "crossroad", "x": 520, "y": 500, "paragraph_refs": [80, 1203], "tags": ["road", "forest"], "icon": "crossroad"}, {"id": "ow_village_edge", "layer": "overworld", "title": "podstupy_k_derevne", "kind": "settlement", "x": 700, "y": 470, "paragraph_refs": [332, 340], "tags": ["village"], "icon": "village"}, {"id": "ow_tavern", "layer": "overworld", "title": "taverna", "kind": "house", "x": 770, "y": 410, "paragraph_refs": [333, 922], "tags": ["tavern", "merchant"], "icon": "house"}, {"id": "ow_marsh_path", "layer": "overworld", "title": "bolotnaya_tropa", "kind": "path", "x": 560, "y": 320, "paragraph_refs": [93, 130], "tags": ["marsh", "forest"], "icon": "path"}, {"id": "ow_river_left_bank", "layer": "overworld", "title": "levyy_bereg_reki", "kind": "riverbank", "x": 980, "y": 640, "paragraph_refs": [57, 72], "tags": ["river", "bank"], "icon": "water"}, {"id": "ow_island", "layer": "overworld", "title": "ostrov_posredi_reki", "kind": "landmark", "x": 1100, "y": 520, "paragraph_refs": [290, 582], "tags": ["island", "river"], "icon": "island"}, {"id": "ow_right_bank", "layer": "overworld", "title": "drugoy_bereg", "kind": "riverbank", "x": 1220, "y": 640, "paragraph_refs": [60, 601, 1217], "tags": ["river", "bank"], "icon": "water"}, {"id": "ow_ravine_bridge", "layer": "overworld", "title": "most_nad_ovragom", "kind": "bridge", "x": 1180, "y": 420, "paragraph_refs": [631], "tags": ["bridge", "road"], "icon": "bridge"}, {"id": "ow_castle_view", "layer": "overworld", "title": "pervyy_vid_na_chernyy_zamok", "kind": "landmark", "x": 1290, "y": 290, "paragraph_refs": [244, 250, 330], "tags": ["castle", "view"], "icon": "castle"}, {"id": "ow_gates_approach", "layer": "overworld", "title": "podhod_k_vorotam", "kind": "gate", "x": 1440, "y": 280, "paragraph_refs": [56, 205, 933, 1054], "tags": ["castle", "gates"], "icon": "gate"}, {"id": "ow_rock_detour", "layer": "overworld", "title": "skala_i_obhodnaya_tropa", "kind": "fork", "x": 860, "y": 760, "paragraph_refs": [122, 306, 412, 372, 311], "tags": ["rock", "fork"], "icon": "fork"}, {"id": "ow_palm_grove", "layer": "overworld", "title": "palmy_i_banany", "kind": "resource", "x": 930, "y": 860, "paragraph_refs": [75, 543], "tags": ["food", "palm"], "icon": "resource"}, {"id": "ce_gate_courtyard", "layer": "castle_exterior", "title": "vorota_i_karaul", "kind": "gate", "x": 170, "y": 470, "paragraph_refs": [1065, 1175, 1221], "tags": ["gates", "orcs"], "icon": "gate"}, {"id": "ce_guardhouse", "layer": "castle_exterior", "title": "storozhka", "kind": "house", "x": 370, "y": 350, "paragraph_refs": [588, 159, 752], "tags": ["guardhouse"], "icon": "house"}, {"id": "ce_central_yard", "layer": "castle_exterior", "title": "centralnyy_dvor", "kind": "yard", "x": 610, "y": 470, "paragraph_refs": [845], "tags": ["yard"], "icon": "yard"}, {"id": "ce_high_building", "layer": "castle_exterior", "title": "vysokoe_zdanie", "kind": "tower", "x": 870, "y": 250, "paragraph_refs": [145, 845], "tags": ["tower"], "icon": "tower"}, {"id": "ce_low_building", "layer": "castle_exterior", "title": "nizkoe_zdanie_sprava", "kind": "house", "x": 900, "y": 610, "paragraph_refs": [845], "tags": ["annex"], "icon": "house"}, {"id": "ce_river_wall", "layer": "castle_exterior", "title": "stena_u_reki", "kind": "wall", "x": 1020, "y": 780, "paragraph_refs": [845, 601], "tags": ["river", "wall"], "icon": "wall"}, {"id": "ci_grand_corridor", "layer": "castle_interior", "title": "bolshoy_koridor", "kind": "corridor", "x": 220, "y": 200, "paragraph_refs": [833, 1013, 1097], "tags": ["castle", "corridor"], "icon": "corridor"}, {"id": "ci_captain_room", "layer": "castle_interior", "title": "komnata_nachalnika_strazhi", "kind": "room", "x": 430, "y": 170, "paragraph_refs": [349, 754, 1046], "tags": ["captain"], "icon": "room"}, {"id": "ci_orc_hall", "layer": "castle_interior", "title": "zal_s_orkami", "kind": "room", "x": 670, "y": 180, "paragraph_refs": [43, 1003, 1065, 1177], "tags": ["orcs", "combat"], "icon": "room"}, {"id": "ci_lift_shaft", "layer": "castle_interior", "title": "lift_i_shahta", "kind": "vertical", "x": 920, "y": 170, "paragraph_refs": [980, 1040, 1068], "tags": ["lift", "stairs"], "icon": "vertical"}, {"id": "ci_library", "layer": "castle_interior", "title": "biblioteka", "kind": "room", "x": 470, "y": 390, "paragraph_refs": [324, 441, 1026], "tags": ["library"], "icon": "library"}, {"id": "ci_mirror_bedroom", "layer": "castle_interior", "title": "komnata_s_krovatyami_i_zerkalom", "kind": "room", "x": 770, "y": 390, "paragraph_refs": [1019, 1024, 1057], "tags": ["mirror", "beds"], "icon": "room"}, {"id": "ci_water_room", "layer": "castle_interior", "title": "komnata_s_kranami", "kind": "room", "x": 1030, "y": 430, "paragraph_refs": [1018, 1027, 1211], "tags": ["water"], "icon": "water"}, {"id": "ci_gambling_room", "layer": "castle_interior", "title": "igralnaya_komnata", "kind": "room", "x": 230, "y": 620, "paragraph_refs": [826, 1033, 1039, 1102, 1212], "tags": ["dice"], "icon": "room"}, {"id": "ci_cell_block", "layer": "castle_interior", "title": "tyuremnyy_blok", "kind": "room", "x": 510, "y": 690, "paragraph_refs": [1030, 1106], "tags": ["dungeon", "cells"], "icon": "room"}, {"id": "ci_secret_loot", "layer": "castle_interior", "title": "tayniki_i_kladovki", "kind": "room", "x": 780, "y": 690, "paragraph_refs": [1035, 1036, 1208], "tags": ["loot"], "icon": "treasure"}, {"id": "ci_princess_chamber", "layer": "castle_interior", "title": "pokoi_princessy", "kind": "room", "x": 1110, "y": 650, "paragraph_refs": [81, 284, 627, 1220], "tags": ["princess"], "icon": "princess"}, {"id": "ci_trap_corridors", "layer": "castle_interior", "title": "lovushki_dveri_drakon", "kind": "corridor", "x": 1310, "y": 390, "paragraph_refs": [1082, 1083, 1206, 1207, 440, 532, 437], "tags": ["trap"], "icon": "corridor"}, {"id": "ci_throne_and_mirror", "layer": "castle_interior", "title": "tron_shkaf_i_zerkalo", "kind": "room", "x": 1360, "y": 770, "paragraph_refs": [682, 741, 969, 1071], "tags": ["throne"], "icon": "throne"}], "edges": [{"id": "e_ow_1", "layer": "overworld", "from": "ow_start_road", "to": "ow_hill_fork", "type": "road", "bidirectional": true, "reveal_policy": "show_stub_from_discovered"}, {"id": "e_ow_2", "layer": "overworld", "from": "ow_hill_fork", "to": "ow_merchant_hut", "type": "path", "bidirectional": true, "reveal_policy": "show_stub_from_discovered"}, {"id": "e_ow_3", "layer": "overworld", "from": "ow_hill_fork", "to": "ow_speaking_cottage", "type": "path", "bidirectional": true, "reveal_policy": "show_stub_from_discovered"}, {"id": "e_ow_4", "layer": "overworld", "from": "ow_merchant_hut", "to": "ow_forest_crossroads", "type": "road", "bidirectional": true, "reveal_policy": "show_stub_from_discovered"}, {"id": "e_ow_5", "layer": "overworld", "from": "ow_speaking_cottage", "to": "ow_forest_crossroads", "type": "path", "bidirectional": true, "reveal_policy": "show_stub_from_discovered"}, {"id": "e_ow_6", "layer": "overworld", "from": "ow_forest_crossroads", "to": "ow_village_edge", "type": "road", "bidirectional": true, "reveal_policy": "show_stub_from_discovered"}, {"id": "e_ow_7", "layer": "overworld", "from": "ow_village_edge", "to": "ow_tavern", "type": "street", "bidirectional": true, "reveal_policy": "show_stub_from_discovered"}, {"id": "e_ow_8", "layer": "overworld", "from": "ow_forest_crossroads", "to": "ow_marsh_path", "type": "path", "bidirectional": true, "reveal_policy": "show_stub_from_discovered"}, {"id": "e_ow_9", "layer": "overworld", "from": "ow_village_edge", "to": "ow_river_left_bank", "type": "road", "bidirectional": true, "reveal_policy": "show_stub_from_discovered"}, {"id": "e_ow_10", "layer": "overworld", "from": "ow_river_left_bank", "to": "ow_island", "type": "boat", "bidirectional": true, "reveal_policy": "show_stub_from_discovered"}, {"id": "e_ow_11", "layer": "overworld", "from": "ow_island", "to": "ow_right_bank", "type": "boat", "bidirectional": true, "reveal_policy": "show_stub_from_discovered"}, {"id": "e_ow_12", "layer": "overworld", "from": "ow_right_bank", "to": "ow_ravine_bridge", "type": "road", "bidirectional": true, "reveal_policy": "show_stub_from_discovered"}, {"id": "e_ow_13", "layer": "overworld", "from": "ow_ravine_bridge", "to": "ow_castle_view", "type": "road", "bidirectional": true, "reveal_policy": "show_stub_from_discovered"}, {"id": "e_ow_14", "layer": "overworld", "from": "ow_castle_view", "to": "ow_gates_approach", "type": "road", "bidirectional": true, "reveal_policy": "show_stub_from_discovered"}, {"id": "e_ow_15", "layer": "overworld", "from": "ow_forest_crossroads", "to": "ow_rock_detour", "type": "path", "bidirectional": true, "reveal_policy": "show_stub_from_discovered"}, {"id": "e_ow_16", "layer": "overworld", "from": "ow_rock_detour", "to": "ow_palm_grove", "type": "path", "bidirectional": true, "reveal_policy": "show_stub_from_discovered"}, {"id": "e_ow_17", "layer": "overworld", "from": "ow_palm_grove", "to": "ow_right_bank", "type": "path", "bidirectional": true, "reveal_policy": "show_stub_from_discovered"}, {"id": "e_ce_1", "layer": "castle_exterior", "from": "ce_gate_courtyard", "to": "ce_guardhouse", "type": "yard_path", "bidirectional": true, "reveal_policy": "show_stub_from_discovered"}, {"id": "e_ce_2", "layer": "castle_exterior", "from": "ce_gate_courtyard", "to": "ce_central_yard", "type": "gate", "bidirectional": true, "reveal_policy": "show_stub_from_discovered"}, {"id": "e_ce_3", "layer": "castle_exterior", "from": "ce_central_yard", "to": "ce_high_building", "type": "yard_path", "bidirectional": true, "reveal_policy": "show_stub_from_discovered"}, {"id": "e_ce_4", "layer": "castle_exterior", "from": "ce_central_yard", "to": "ce_low_building", "type": "yard_path", "bidirectional": true, "reveal_policy": "show_stub_from_discovered"}, {"id": "e_ce_5", "layer": "castle_exterior", "from": "ce_central_yard", "to": "ce_river_wall", "type": "yard_path", "bidirectional": true, "reveal_policy": "show_stub_from_discovered"}, {"id": "e_ci_1", "layer": "castle_interior", "from": "ci_grand_corridor", "to": "ci_captain_room", "type": "door", "bidirectional": true, "reveal_policy": "show_stub_from_discovered"}, {"id": "e_ci_2", "layer": "castle_interior", "from": "ci_captain_room", "to": "ci_orc_hall", "type": "door", "bidirectional": true, "reveal_policy": "show_stub_from_discovered"}, {"id": "e_ci_3", "layer": "castle_interior", "from": "ci_orc_hall", "to": "ci_lift_shaft", "type": "door", "bidirectional": true, "reveal_policy": "show_stub_from_discovered"}, {"id": "e_ci_4", "layer": "castle_interior", "from": "ci_captain_room", "to": "ci_library", "type": "door", "bidirectional": true, "reveal_policy": "show_stub_from_discovered"}, {"id": "e_ci_5", "layer": "castle_interior", "from": "ci_orc_hall", "to": "ci_mirror_bedroom", "type": "door", "bidirectional": true, "reveal_policy": "show_stub_from_discovered"}, {"id": "e_ci_6", "layer": "castle_interior", "from": "ci_lift_shaft", "to": "ci_water_room", "type": "door", "bidirectional": true, "reveal_policy": "show_stub_from_discovered"}, {"id": "e_ci_7", "layer": "castle_interior", "from": "ci_grand_corridor", "to": "ci_gambling_room", "type": "stairs", "bidirectional": true, "reveal_policy": "show_stub_from_discovered"}, {"id": "e_ci_8", "layer": "castle_interior", "from": "ci_library", "to": "ci_cell_block", "type": "corridor", "bidirectional": true, "reveal_policy": "show_stub_from_discovered"}, {"id": "e_ci_9", "layer": "castle_interior", "from": "ci_mirror_bedroom", "to": "ci_secret_loot", "type": "door", "bidirectional": true, "reveal_policy": "show_stub_from_discovered"}, {"id": "e_ci_10", "layer": "castle_interior", "from": "ci_water_room", "to": "ci_princess_chamber", "type": "corridor", "bidirectional": true, "reveal_policy": "show_stub_from_discovered"}, {"id": "e_ci_11", "layer": "castle_interior", "from": "ci_mirror_bedroom", "to": "ci_trap_corridors", "type": "corridor", "bidirectional": true, "reveal_policy": "show_stub_from_discovered"}, {"id": "e_ci_12", "layer": "castle_interior", "from": "ci_trap_corridors", "to": "ci_throne_and_mirror", "type": "door", "bidirectional": true, "reveal_policy": "show_stub_from_discovered"}], "encounters": [{"id": "enc_wood_goblin", "title": "lesnoy_starik_goblin", "node_id": "ow_speaking_cottage", "kind": "enemy", "paragraph_refs": [50, 76, 79], "victory_icon": "gold_crossed_sabers"}, {"id": "enc_gate_guards", "title": "strazha_u_vorot", "node_id": "ow_gates_approach", "kind": "enemy", "paragraph_refs": [56, 205, 933, 1054], "victory_icon": "gold_crossed_sabers"}, {"id": "enc_orc_gatehall", "title": "orki_u_vorot_zamka", "node_id": "ce_gate_courtyard", "kind": "enemy", "paragraph_refs": [1065, 1175, 1221], "victory_icon": "gold_crossed_sabers"}, {"id": "enc_orc_hall", "title": "orki_v_zale", "node_id": "ci_orc_hall", "kind": "enemy", "paragraph_refs": [43, 1003, 1065, 1177], "victory_icon": "gold_crossed_sabers"}, {"id": "enc_princess_room", "title": "poslednyaya_strazha_pered_prince", "node_id": "ci_princess_chamber", "kind": "enemy", "paragraph_refs": [81], "victory_icon": "gold_crossed_sabers"}], "render_rules": {"fog_of_war": {"undiscovered_nodes_hidden": true, "discovered_nodes_visible": true, "traversed_edges_style": "solid_gold", "known_untraversed_exits_style": "short_dashed_stub", "victory_icon": "gold_crossed_sabers"}, "fullscreen_on_click": true, "zoom_enabled": true}};
++  const BC_MAP_DEF = {"meta": {"name": "blackcastle_game_map_metadata_v1", "format": "json", "version": 1, "coordinate_space": "pixels", "chosen_format_reason": "JSON easiest for runtime JS, version control, fog-of-war state sync, and SVG/canvas rendering.", "notes": ["Это production-ready starter metadata для realtime карты.", "Карта разбита на слои: внешний мир, подходы к замку, внутренние уровни замка.", "На развилке показываются stub-сегменты непроверенных дорог, если узел уже открыт."]}, "layers": {"overworld": {"title": "vneshniy_mir", "width": 1600, "height": 1000, "theme": "forest"}, "castle_exterior": {"title": "podhody_k_zamku", "width": 1200, "height": 900, "theme": "castle"}, "castle_interior": {"title": "vnutrennie_urovni_zamka", "width": 1600, "height": 1200, "theme": "dungeon"}}, "nodes": [{"id": "ow_start_road", "layer": "overworld", "title": "startovaya_doroga", "kind": "crossroad", "x": 140, "y": 820, "paragraph_refs": [1, 14], "tags": ["road", "start"], "icon": "road"}, {"id": "ow_hill_fork", "layer": "overworld", "title": "razvilka_u_holma", "kind": "fork", "x": 260, "y": 720, "paragraph_refs": [14, 17], "tags": ["road", "fork"], "icon": "fork"}, {"id": "ow_merchant_hut", "layer": "overworld", "title": "lesnoy_torgovec", "kind": "house", "x": 430, "y": 630, "paragraph_refs": [132, 381], "tags": ["house", "merchant"], "icon": "house"}, {"id": "ow_speaking_cottage", "layer": "overworld", "title": "govoryaschiy_domik", "kind": "house", "x": 300, "y": 470, "paragraph_refs": [163], "tags": ["house", "magic"], "icon": "house"}, {"id": "ow_forest_crossroads", "layer": "overworld", "title": "lesnoy_perekrestok", "kind": "crossroad", "x": 520, "y": 500, "paragraph_refs": [80, 1203], "tags": ["road", "forest"], "icon": "crossroad"}, {"id": "ow_village_edge", "layer": "overworld", "title": "podstupy_k_derevne", "kind": "settlement", "x": 700, "y": 470, "paragraph_refs": [332, 340], "tags": ["village"], "icon": "village"}, {"id": "ow_tavern", "layer": "overworld", "title": "taverna", "kind": "house", "x": 770, "y": 410, "paragraph_refs": [333, 922], "tags": ["tavern", "merchant"], "icon": "house"}, {"id": "ow_marsh_path", "layer": "overworld", "title": "bolotnaya_tropa", "kind": "path", "x": 560, "y": 320, "paragraph_refs": [93, 130], "tags": ["marsh", "forest"], "icon": "path"}, {"id": "ow_river_left_bank", "layer": "overworld", "title": "levyy_bereg_reki", "kind": "riverbank", "x": 980, "y": 640, "paragraph_refs": [57, 72], "tags": ["river", "bank"], "icon": "water"}, {"id": "ow_island", "layer": "overworld", "title": "ostrov_posredi_reki", "kind": "landmark", "x": 1100, "y": 520, "paragraph_refs": [290, 582], "tags": ["island", "river"], "icon": "island"}, {"id": "ow_right_bank", "layer": "overworld", "title": "drugoy_bereg", "kind": "riverbank", "x": 1220, "y": 640, "paragraph_refs": [60, 601, 1217], "tags": ["river", "bank"], "icon": "water"}, {"id": "ow_ravine_bridge", "layer": "overworld", "title": "most_nad_ovragom", "kind": "bridge", "x": 1180, "y": 420, "paragraph_refs": [631], "tags": ["bridge", "road"], "icon": "bridge"}, {"id": "ow_castle_view", "layer": "overworld", "title": "pervyy_vid_na_chernyy_zamok", "kind": "landmark", "x": 1290, "y": 290, "paragraph_refs": [244, 250, 330], "tags": ["castle", "view"], "icon": "castle"}, {"id": "ow_gates_approach", "layer": "overworld", "title": "podhod_k_vorotam", "kind": "gate", "x": 1440, "y": 280, "paragraph_refs": [56, 205, 933, 1054], "tags": ["castle", "gates"], "icon": "gate"}, {"id": "ow_rock_detour", "layer": "overworld", "title": "skala_i_obhodnaya_tropa", "kind": "fork", "x": 860, "y": 760, "paragraph_refs": [122, 306, 412, 372, 311], "tags": ["rock", "fork"], "icon": "fork"}, {"id": "ow_palm_grove", "layer": "overworld", "title": "palmy_i_banany", "kind": "resource", "x": 930, "y": 860, "paragraph_refs": [75, 543], "tags": ["food", "palm"], "icon": "resource"}, {"id": "ce_gate_courtyard", "layer": "castle_exterior", "title": "vorota_i_karaul", "kind": "gate", "x": 170, "y": 470, "paragraph_refs": [1065, 1175, 1221], "tags": ["gates", "orcs"], "icon": "gate"}, {"id": "ce_guardhouse", "layer": "castle_exterior", "title": "storozhka", "kind": "house", "x": 370, "y": 350, "paragraph_refs": [588, 159, 752], "tags": ["guardhouse"], "icon": "house"}, {"id": "ce_central_yard", "layer": "castle_exterior", "title": "centralnyy_dvor", "kind": "yard", "x": 610, "y": 470, "paragraph_refs": [845], "tags": ["yard"], "icon": "yard"}, {"id": "ce_high_building", "layer": "castle_exterior", "title": "vysokoe_zdanie", "kind": "tower", "x": 870, "y": 250, "paragraph_refs": [145, 845], "tags": ["tower"], "icon": "tower"}, {"id": "ce_low_building", "layer": "castle_exterior", "title": "nizkoe_zdanie_sprava", "kind": "house", "x": 900, "y": 610, "paragraph_refs": [845], "tags": ["annex"], "icon": "house"}, {"id": "ce_river_wall", "layer": "castle_exterior", "title": "stena_u_reki", "kind": "wall", "x": 1020, "y": 780, "paragraph_refs": [845, 601], "tags": ["river", "wall"], "icon": "wall"}, {"id": "ci_grand_corridor", "layer": "castle_interior", "title": "bolshoy_koridor", "kind": "corridor", "x": 220, "y": 200, "paragraph_refs": [833, 1013, 1097], "tags": ["castle", "corridor"], "icon": "corridor"}, {"id": "ci_captain_room", "layer": "castle_interior", "title": "komnata_nachalnika_strazhi", "kind": "room", "x": 430, "y": 170, "paragraph_refs": [349, 754, 1046], "tags": ["captain"], "icon": "room"}, {"id": "ci_orc_hall", "layer": "castle_interior", "title": "zal_s_orkami", "kind": "room", "x": 670, "y": 180, "paragraph_refs": [43, 1003, 1065, 1177], "tags": ["orcs", "combat"], "icon": "room"}, {"id": "ci_lift_shaft", "layer": "castle_interior", "title": "lift_i_shahta", "kind": "vertical", "x": 920, "y": 170, "paragraph_refs": [980, 1040, 1068], "tags": ["lift", "stairs"], "icon": "vertical"}, {"id": "ci_library", "layer": "castle_interior", "title": "biblioteka", "kind": "room", "x": 470, "y": 390, "paragraph_refs": [324, 441, 1026], "tags": ["library"], "icon": "library"}, {"id": "ci_mirror_bedroom", "layer": "castle_interior", "title": "komnata_s_krovatyami_i_zerkalom", "kind": "room", "x": 770, "y": 390, "paragraph_refs": [1019, 1024, 1057], "tags": ["mirror", "beds"], "icon": "room"}, {"id": "ci_water_room", "layer": "castle_interior", "title": "komnata_s_kranami", "kind": "room", "x": 1030, "y": 430, "paragraph_refs": [1018, 1027, 1211], "tags": ["water"], "icon": "water"}, {"id": "ci_gambling_room", "layer": "castle_interior", "title": "igralnaya_komnata", "kind": "room", "x": 230, "y": 620, "paragraph_refs": [826, 1033, 1039, 1102, 1212], "tags": ["dice"], "icon": "room"}, {"id": "ci_cell_block", "layer": "castle_interior", "title": "tyuremnyy_blok", "kind": "room", "x": 510, "y": 690, "paragraph_refs": [1030, 1106], "tags": ["dungeon", "cells"], "icon": "room"}, {"id": "ci_secret_loot", "layer": "castle_interior", "title": "tayniki_i_kladovki", "kind": "room", "x": 780, "y": 690, "paragraph_refs": [1035, 1036, 1208], "tags": ["loot"], "icon": "treasure"}, {"id": "ci_princess_chamber", "layer": "castle_interior", "title": "pokoi_princessy", "kind": "room", "x": 1110, "y": 650, "paragraph_refs": [81, 284, 627, 1220], "tags": ["princess"], "icon": "princess"}, {"id": "ci_trap_corridors", "layer": "castle_interior", "title": "lovushki_dveri_drakon", "kind": "corridor", "x": 1310, "y": 390, "paragraph_refs": [1082, 1083, 1206], "tags": ["trap"], "icon": "corridor"}, {"id": "ci_throne_and_mirror", "layer": "castle_interior", "title": "tron_shkaf_i_zerkalo", "kind": "room", "x": 1360, "y": 770, "paragraph_refs": [682, 741, 969, 1071], "tags": ["throne"], "icon": "throne"}], "edges": [{"id": "e_ow_1", "layer": "overworld", "from": "ow_start_road", "to": "ow_hill_fork", "type": "road", "bidirectional": true, "reveal_policy": "show_stub_from_discovered"}, {"id": "e_ow_2", "layer": "overworld", "from": "ow_hill_fork", "to": "ow_merchant_hut", "type": "path", "bidirectional": true, "reveal_policy": "show_stub_from_discovered"}, {"id": "e_ow_3", "layer": "overworld", "from": "ow_hill_fork", "to": "ow_speaking_cottage", "type": "path", "bidirectional": true, "reveal_policy": "show_stub_from_discovered"}, {"id": "e_ow_4", "layer": "overworld", "from": "ow_merchant_hut", "to": "ow_forest_crossroads", "type": "road", "bidirectional": true, "reveal_policy": "show_stub_from_discovered"}, {"id": "e_ow_5", "layer": "overworld", "from": "ow_speaking_cottage", "to": "ow_forest_crossroads", "type": "path", "bidirectional": true, "reveal_policy": "show_stub_from_discovered"}, {"id": "e_ow_6", "layer": "overworld", "from": "ow_forest_crossroads", "to": "ow_village_edge", "type": "road", "bidirectional": true, "reveal_policy": "show_stub_from_discovered"}, {"id": "e_ow_7", "layer": "overworld", "from": "ow_village_edge", "to": "ow_tavern", "type": "street", "bidirectional": true, "reveal_policy": "show_stub_from_discovered"}, {"id": "e_ow_8", "layer": "overworld", "from": "ow_forest_crossroads", "to": "ow_marsh_path", "type": "path", "bidirectional": true, "reveal_policy": "show_stub_from_discovered"}, {"id": "e_ow_9", "layer": "overworld", "from": "ow_village_edge", "to": "ow_river_left_bank", "type": "road", "bidirectional": true, "reveal_policy": "show_stub_from_discovered"}, {"id": "e_ow_10", "layer": "overworld", "from": "ow_river_left_bank", "to": "ow_island", "type": "boat", "bidirectional": true, "reveal_policy": "show_stub_from_discovered"}, {"id": "e_ow_11", "layer": "overworld", "from": "ow_island", "to": "ow_right_bank", "type": "boat", "bidirectional": true, "reveal_policy": "show_stub_from_discovered"}, {"id": "e_ow_12", "layer": "overworld", "from": "ow_right_bank", "to": "ow_ravine_bridge", "type": "road", "bidirectional": true, "reveal_policy": "show_stub_from_discovered"}, {"id": "e_ow_13", "layer": "overworld", "from": "ow_ravine_bridge", "to": "ow_castle_view", "type": "road", "bidirectional": true, "reveal_policy": "show_stub_from_discovered"}, {"id": "e_ow_14", "layer": "overworld", "from": "ow_castle_view", "to": "ow_gates_approach", "type": "road", "bidirectional": true, "reveal_policy": "show_stub_from_discovered"}, {"id": "e_ow_15", "layer": "overworld", "from": "ow_forest_crossroads", "to": "ow_rock_detour", "type": "path", "bidirectional": true, "reveal_policy": "show_stub_from_discovered"}, {"id": "e_ow_16", "layer": "overworld", "from": "ow_rock_detour", "to": "ow_palm_grove", "type": "path", "bidirectional": true, "reveal_policy": "show_stub_from_discovered"}, {"id": "e_ow_17", "layer": "overworld", "from": "ow_palm_grove", "to": "ow_right_bank", "type": "path", "bidirectional": true, "reveal_policy": "show_stub_from_discovered"}, {"id": "e_ce_1", "layer": "castle_exterior", "from": "ce_gate_courtyard", "to": "ce_guardhouse", "type": "yard_path", "bidirectional": true, "reveal_policy": "show_stub_from_discovered"}, {"id": "e_ce_2", "layer": "castle_exterior", "from": "ce_gate_courtyard", "to": "ce_central_yard", "type": "gate", "bidirectional": true, "reveal_policy": "show_stub_from_discovered"}, {"id": "e_ce_3", "layer": "castle_exterior", "from": "ce_central_yard", "to": "ce_high_building", "type": "yard_path", "bidirectional": true, "reveal_policy": "show_stub_from_discovered"}, {"id": "e_ce_4", "layer": "castle_exterior", "from": "ce_central_yard", "to": "ce_low_building", "type": "yard_path", "bidirectional": true, "reveal_policy": "show_stub_from_discovered"}, {"id": "e_ce_5", "layer": "castle_exterior", "from": "ce_central_yard", "to": "ce_river_wall", "type": "yard_path", "bidirectional": true, "reveal_policy": "show_stub_from_discovered"}, {"id": "e_ci_1", "layer": "castle_interior", "from": "ci_grand_corridor", "to": "ci_captain_room", "type": "door", "bidirectional": true, "reveal_policy": "show_stub_from_discovered"}, {"id": "e_ci_2", "layer": "castle_interior", "from": "ci_captain_room", "to": "ci_orc_hall", "type": "door", "bidirectional": true, "reveal_policy": "show_stub_from_discovered"}, {"id": "e_ci_3", "layer": "castle_interior", "from": "ci_orc_hall", "to": "ci_lift_shaft", "type": "door", "bidirectional": true, "reveal_policy": "show_stub_from_discovered"}, {"id": "e_ci_4", "layer": "castle_interior", "from": "ci_captain_room", "to": "ci_library", "type": "door", "bidirectional": true, "reveal_policy": "show_stub_from_discovered"}, {"id": "e_ci_5", "layer": "castle_interior", "from": "ci_orc_hall", "to": "ci_mirror_bedroom", "type": "door", "bidirectional": true, "reveal_policy": "show_stub_from_discovered"}, {"id": "e_ci_6", "layer": "castle_interior", "from": "ci_lift_shaft", "to": "ci_water_room", "type": "door", "bidirectional": true, "reveal_policy": "show_stub_from_discovered"}, {"id": "e_ci_7", "layer": "castle_interior", "from": "ci_grand_corridor", "to": "ci_gambling_room", "type": "stairs", "bidirectional": true, "reveal_policy": "show_stub_from_discovered"}, {"id": "e_ci_8", "layer": "castle_interior", "from": "ci_library", "to": "ci_cell_block", "type": "corridor", "bidirectional": true, "reveal_policy": "show_stub_from_discovered"}, {"id": "e_ci_9", "layer": "castle_interior", "from": "ci_mirror_bedroom", "to": "ci_secret_loot", "type": "door", "bidirectional": true, "reveal_policy": "show_stub_from_discovered"}, {"id": "e_ci_10", "layer": "castle_interior", "from": "ci_water_room", "to": "ci_princess_chamber", "type": "corridor", "bidirectional": true, "reveal_policy": "show_stub_from_discovered"}, {"id": "e_ci_11", "layer": "castle_interior", "from": "ci_mirror_bedroom", "to": "ci_trap_corridors", "type": "corridor", "bidirectional": true, "reveal_policy": "show_stub_from_discovered"}, {"id": "e_ci_12", "layer": "castle_interior", "from": "ci_trap_corridors", "to": "ci_throne_and_mirror", "type": "door", "bidirectional": true, "reveal_policy": "show_stub_from_discovered"}], "encounters": [{"id": "enc_wood_goblin", "title": "lesnoy_starik_goblin", "node_id": "ow_speaking_cottage", "kind": "enemy", "paragraph_refs": [50, 76, 79, 303], "victory_icon": "gold_crossed_sabers"}, {"id": "enc_gate_guards", "title": "strazha_u_vorot", "node_id": "ow_gates_approach", "kind": "enemy", "paragraph_refs": [56, 205, 933, 1054, 262, 628], "victory_icon": "gold_crossed_sabers"}, {"id": "enc_orc_gatehall", "title": "orki_u_vorot_zamka", "node_id": "ce_gate_courtyard", "kind": "enemy", "paragraph_refs": [1065, 1175, 1221], "victory_icon": "gold_crossed_sabers"}, {"id": "enc_orc_hall", "title": "orki_v_zale", "node_id": "ci_orc_hall", "kind": "enemy", "paragraph_refs": [43, 1003, 1065, 1177], "victory_icon": "gold_crossed_sabers"}, {"id": "enc_princess_room", "title": "poslednyaya_strazha_pered_prince", "node_id": "ci_princess_chamber", "kind": "enemy", "paragraph_refs": [81, 823], "victory_icon": "gold_crossed_sabers"}], "render_rules": {"fog_of_war": {"undiscovered_nodes_hidden": true, "discovered_nodes_visible": true, "traversed_edges_style": "solid_gold", "known_untraversed_exits_style": "short_dashed_stub", "victory_icon": "gold_crossed_sabers"}, "fullscreen_on_click": true, "zoom_enabled": true}};
+   // Resolve display titles from LOCALE_RU.map (slug -> RU); slug kept in .titleKey for re-resolution / language switch.
+ (function(){ if(typeof LOCALE_RU==='undefined'||!LOCALE_RU.map) return; var R=function(o){ if(o&&typeof o.title==='string'){ o.titleKey=o.title; if(LOCALE_RU.map[o.title]!==undefined) o.title=LOCALE_RU.map[o.title]; } }; Object.values(BC_MAP_DEF.layers||{}).forEach(R); (BC_MAP_DEF.nodes||[]).forEach(R); (BC_MAP_DEF.encounters||[]).forEach(R); })();
+ const BC_MAP_STATE_TEMPLATE = {"meta": {"name": "blackcastle_game_map_state_template_v1", "version": 1}, "selected_layer": "overworld", "current_node": "ow_hill_fork", "discovered_nodes": ["ow_start_road", "ow_hill_fork", "ow_merchant_hut", "ow_speaking_cottage", "ow_forest_crossroads"], "traversed_edges": ["e_ow_1", "e_ow_2", "e_ow_3", "e_ow_4"], "victories": ["enc_wood_goblin"], "opened_layers": ["overworld"], "notes": "Пример состояния: игрок уже ходил от стартовой дороги к развилке, торговцу и говорящему Домику."};
+@@ -379,7 +379,7 @@ const oldInitState = window.initState;
+           s.v = 7;
+           if(!s._mapLastSection) s._mapLastSection = null;
+           if(typeof normalizeSave==='function') normalizeSave(s); // group_101 E-003: the same normalization as loadGame (fields, legacy items, story-flag backfill)
+-          window.S=s; saveGame(); showScr('game'); renderGame(); closeModal('overlay-menu');
++          window.S=s; if(typeof resetRuntimeState==='function') resetRuntimeState(); /* group_108 C2-002 */ saveGame(); showScr('game'); renderGame(); closeModal('overlay-menu');
+         }catch(err){ (typeof bcNotice==='function'?bcNotice:alert)(t('oshibka_zagruzki')); console.error(err); }
+       });
+       if(e && e.target) e.target.value='';
+diff --git a/src/mobile.css b/src/mobile.css
+index 35c2eb1..73b7e67 100644
+--- a/src/mobile.css
++++ b/src/mobile.css
+@@ -226,6 +226,15 @@
+     padding: 6px;
+   }
+ 
++  /* group_111 NOV19-GAME-01 / -02: the map's Close (M) and the pick-up dialog's Take / Eat now / discard reach the 44 px target too */
++  .map-toolbar .map-toolbar-right button,
++  .inv-take-btn,
++  .inv-eatnow-btn,
++  .inv-drop-btn {
++    min-width: var(--tap, 44px);
++    min-height: var(--tap, 44px);
++  }
++
+   /* Prevent iOS zoom-on-focus by ensuring inputs are ≥16px. */
+   .cr-name input,
+   .add-item-input,

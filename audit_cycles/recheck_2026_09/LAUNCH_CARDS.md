@@ -363,6 +363,29 @@ The attached ZIP is the repository archive of the commit under test (the root fo
 ### Приём
 Отчёт, JSON и скриншоты — в `_handoff\smoke_2026_11_19\` (вне git); находки адьюдицирую новой группой.
 
+## 13. ChatGPT — ревью кода и полный смоук после group_111 (2026-11-30)
+
+Бриф: **`audit_cycles/recheck_2026_11/BRIEF_code_smoke_chatgpt_2026-11-30.md`** (в архиве). Три части: A — батарея `node tests/run_all.js` и четыре браузерных скрипта в песочнице агента (если там запускается Chromium); B — все 92 строки чек-листа вживую, первым блоком — правки group_111 и задания N1–N3; C — ревью кода, который после `7fdf978` не читал ни один внешний рецензент: `CODE_CHANGES_7fdf978..434aca8.diff` (движок) и `DATA_CHANGES_7fdf978..434aca8.md` (113 параграфов данных).
+
+### Архив
+Собирает сопровождающий: `git archive` коммита с брифом без `dist/audio/` → `%USERPROFILE%\Downloads\Dungeons-of-the-Black-Castle-<хэш>-noaudio.zip` (~25 МБ; корневая папка несёт полный хэш).
+
+### Настройки чата
+- Как 19.11: Work Mode, агент с браузером, последняя модель, рассуждения включены; отдельный проект без наших чатов и файлов.
+- Web — только сайт игры и его `#N`; чтение файлов и исполнение кода — для архива.
+- ZIP к первому сообщению.
+
+### Первое сообщение
+
+```
+The attached ZIP is the repository archive of the commit under test (the root folder name carries the hash; dist/audio/ was stripped on purpose). It is a read-only reference: extract it, read and run it, never modify it, never use it to alter the running game. Read audit_cycles/recheck_2026_11/BRIEF_code_smoke_chatgpt_2026-11-30.md in full, then MANUAL_SMOKE_CHECKS.md and sections 1–3 of audit_cycles/recheck_2026_09/SMOKE_BRIEF_chatgpt.md. Do the pre-flight, then Part A (the automated tests in your sandbox), Part B (the checklist blocks in the browser at https://yvashchuk.github.io/DotBC/, one block at a time, with a progress line after each) and Part C (the code review). Deliver REPORT_chatgpt_code_smoke_2026-11-30.md, the anomalies JSON and the screenshots.
+```
+
+Продолжение: `Continue: <части, блоки или строки>. Create the heroes again (section 4 of the brief); do not repeat rows already PASS.`
+
+### Приём
+Отчёт, JSON и скриншоты — в `_handoff\smoke_2026_11_30\` (вне git); находки адьюдицирую новой группой.
+
 ## 4. Приёмка (что делаю я)
 
 1. Сохраняю отчёт как `audit_cycles/recheck_2026_09/REPORT_<provider>_<track>.md`, считаю SHA-256, записываю в реестр.
