@@ -581,7 +581,7 @@
           "source": "REPORT_chatgpt_code_smoke_2026-11-30.md G05 (live with hash setups)",
           "hypothesis": "§642 clear_inventory emptied S.inventory - with it the story and knowledge flags (the dead merchant, the children's secret, the hidden door) that live there, so §132 offered a talk with the dead merchant again and §275 lost the reflection.",
           "verdict": "CONFIRMED (reproduced: §642 left the bag empty of the flags).",
-          "resolution": "DONE. «Ваш заплечный мешок и деньги исчезли»: the bag and the money go; the story and knowledge flags stay, and so do the things worn outside the bag (0 places: the sword, the shield, the crossbow, the belt flask, the signets) - the maintainer's reading of the same sentence. The notification counts the things lost. Probes robbed-bag-keeps-what-is-known-and-worn-642-G112, robbed-bag-the-merchant-stays-dead-132-G112."
+          "resolution": "DONE. «Ваш заплечный мешок и деньги исчезли»: the bag and the money go; the story and knowledge flags stay, and so do the things worn outside the bag (0 places: the sword, the shield, the crossbow, the belt flask, the signets) - the maintainer's reading of the same sentence, confirmed by the author on 2026-11-30 (ChatGPT asked to keep the flags only). The notification counts the things lost. Probes robbed-bag-keeps-what-is-known-and-worn-642-G112, robbed-bag-the-merchant-stays-dead-132-G112."
         },
         {
           "id": "G06_ring_in_a_fight_the_hero_starts",
