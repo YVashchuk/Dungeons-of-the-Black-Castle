@@ -217,7 +217,8 @@
     "v2.209 -> v2.210": "November 2026 - group_108: the Gemini 4 Carbon Track 2 engine audit (19 findings) adjudicated: all confirmed - 16 fixed here, 3 fixed in group_107 as Track 1 findings. After a win only the exits after the fight remain (the ways before it led to a second fight, the indoor Fire death or a spent vessel); the pick-up dialog and the trophies survive a reload; an imported save starts with clean paragraph state and cannot smuggle markup; a typed #146 keeps both gates; the choices follow eating, dropping and sips; no healing or Indifference for the dead; the restart works with blocked storage; the §1175 orcs; the §435 riddle needs the hyena in every language and its translated answers now name the Hyena (they held a hedgehog since group_72). The map, two shell strings, dead data and the census of the docs corrected; the labels group_107 added were reviewed in four languages.",
     "v2.210 -> v2.211": "November 2026 - group_109: the Gemini 4 Carbon Track 3 translation sweep (EN, FR, UK against the Russian) adjudicated. A riddle answer typed with its article («la toile», «le cimetière», «the web» - as §28 teaches them) now counts as the bare word; the §435 hedgehog of the translations was fixed in group_108; the labels of §348 (a chest) and §641 (a goldfish) in four languages, the Ukrainian §592 (the carpet) and §724 (the bedroom), and the French names of the Lesovichok, the diving suit and the council hall corrected. The author's decision: the old man's door opens only in the wall of §70 (the gates' exits of group_100 retired).",
     "v2.211 -> v2.212": "November 2026 - group_110: maintenance after the three Gemini 4 Carbon tracks. The live smoke grows to 32 checks (the ring and pearl powers, the spell picker and the flee button on a phone, the pick-up dialog across F5, the door only at §70); the smoke-path scenarios follow the fixes (145 scenarios, none manual); the documentation and the registry match the tree again (10 retired choices; AR-06 and CT1-004 marked superseded by the author's §70 decision); the Midjourney catalog is brought up to November 2026 (V8.2 the default, --cref only on V6, the Edit Model) and the Track 4 brief prepares the queued prompts for V8.2. No game data changed.",
-    "v2.212 -> v2.213": "November 2026 - group_111: the live runs of 2026-11-19 by ChatGPT adjudicated - the full smoke of all 92 checklist rows (95 verdicts, 86 PASS) and a targeted recheck of the Carbon repairs. Fixed: the copper ring no longer opens the diving-suit way of §182 without the suit and gives no trophies of a skipped fight (§1177 → the three doors, §588 → the building); «Готово» in the pick-up dialog survives F5; a riddle answer typed in quotes counts; on a phone the pick-up dialog's buttons and the map's Close are 44 px targets; checklist rows C61, C64 and A11 match the game (B5, C66, C70 extended). Smoke 33 checks by real taps, fidelity probes 145."
+    "v2.212 -> v2.213": "November 2026 - group_111: the live runs of 2026-11-19 by ChatGPT adjudicated - the full smoke of all 92 checklist rows (95 verdicts, 86 PASS) and a targeted recheck of the Carbon repairs. Fixed: the copper ring no longer opens the diving-suit way of §182 without the suit and gives no trophies of a skipped fight (§1177 → the three doors, §588 → the building); «Готово» in the pick-up dialog survives F5; a riddle answer typed in quotes counts; on a phone the pick-up dialog's buttons and the map's Close are 44 px targets; checklist rows C61, C64 and A11 match the game (B5, C66, C70 extended). Smoke 33 checks by real taps, fidelity probes 145.",
+    "v2.213 -> v2.214": "November 2026 - group_112: the code review and full smoke of 2026-11-30 adjudicated (Gemini 4 Carbon Track 5 from the source; ChatGPT in its sandbox, live and in the code). Fixed: the sidebar healing closes the spell ways at once and a stale spell button spends nothing (P1); a bag action that takes the last way on ends the paragraph at once; F5 after a won fight's way with things keeps the fight won; the ring keeps the tower windows (§722, §788, §1150) and is not offered at §942 to a hero who attacks the waiting orc; two eyes a knight by the author's decision (twelve were out of reach, P1) and §860 hides the death way with twelve; a spell forgotten at §648 is not turned back; the robbed bag (§642) keeps what is known and worn; the desk of §724 does not refill a spent arrow; the dice table offers the food and the stake that do not fit; the staked flask keeps its water; an old save backfills the dead merchant; the map's victory markers stand at the maple by the road and in Barlad's study; the signets weigh nothing in the item registry. Tests: 35 live probes (*-G112), C21 and B4 in the smoke (35 results), the dialog buttons clicked, weak verdicts tightened, 6d block 9ap."
   },
   "schema_fields": {
     "field": "JSON path inside the paragraph object, e.g. 'text', 'choices.label', 'choices[N].label', 'auto_items.gold_sub', or external location like 'src/game_logic.js:PREFACE_TEXT'",
@@ -495,6 +496,201 @@
         }
       ],
       "verified": "2026-07-09"
+    },
+    "group_112_2026_11_30_code_smoke": {
+      "comment": "The code review and full smoke of 2026-11-30 on build 434aca8 (registry v2.213): Gemini 4 Carbon Track 5 read the code since 7fdf978 and all 92 checklist rows from the source (pre-flight matched the answer key; 89 PASS, 3 N/A; 8 findings), ChatGPT ran the archive 5fd4ef8 in its sandbox (battery ALL GREEN; the four browser scripts blocked - no Chromium) and the published game live (92 rows + 3 maintainer tasks: 83 PASS, 7 BLOCKED, 2 UNCLEAR, 3 N/A, 0 FAIL) and reviewed the code (13 game findings, 4 test findings, 5 environment notes). Reports kept out of git: _handoff/carbon_2026_11/results/5_code_smoke/ - CODE_SMOKE_FINDINGS.json (SHA-256 998e333f74519a2197979f8f8edfb7b90142de8bf6fcf8d15ca2762d72f89d8f), CODE_SMOKE_REPORT.md (f5e68c2842cf990c3d3b50b38ee78a502999379b14e565ffa866111c6e72e490), the five answers CS_answer_1..5 (896fa88e…, 349ff672…, d0cf3980…, be79df80…, 1caaaa84…); _handoff/smoke_2026_11_30/ - REPORT_chatgpt_code_smoke_2026-11-30.md (3de62aac5413d91242c80379a4461a40b91173b3901c254c7e1ffb5efe245468), ANOMALIES_chatgpt_code_smoke_2026-11-30.json (04eb107433751b6ff4739007a4bc49575b7f3196283a7c388b19f46bd31c87c0), SCREENSHOTS_chatgpt_code_smoke_2026-11-30.zip (24 images, d66b831ed2a931a19144ce4ed65033d47f88e4f2ec47bf5eff9135817f106cd1), CHAT_SUMMARY_chatgpt_code_smoke_2026-11-30.md (ba5bb035d546ecf044ebbfc2e07b3a7e1009ca34d8cdf2f5d7e0cf3e9a097881). All 20 distinct findings confirmed and fixed (five found by both: the last way on, the won fight across F5, the tower windows, the checks that called the engine, the weak verdicts); the author decided two eyes a knight; the environment notes are covered by the maintainer's runs.",
+      "source": "carbon_track5_and_chatgpt_code_smoke_2026_11_30",
+      "verified": "2026-11-30",
+      "items": [
+        {
+          "id": "C5-001_healing_button_leaves_the_spell_way_open",
+          "status": "DONE",
+          "severity": "P1",
+          "source": "CODE_SMOKE_FINDINGS.json (Gemini 4 Carbon Track 5) C5-001",
+          "hypothesis": "useHealing() (the sidebar «💚 Исцеление») spent a Healing charge without redrawing the ways, and the spell / spell_any buttons did not check the charge at the click: §415 → 84 (heal the cub), §76 → 487 and §174 → 986 (give any spell) stayed enabled and led on for no charge (go(undefined) for an empty spell_any).",
+          "verdict": "CONFIRMED (reproduced on 89a08aa: §415 with Healing ×1 at 10/24 - after the sidebar healing the way to 84 stayed enabled and reached §84 with no charge; §76 → 487 the same).",
+          "resolution": "DONE. useHealing redraws the ways (refreshChoicesForState); the spell and spell_any buttons check the charge at the click - a stale button redraws the ways and goes nowhere; the cost of a way (the §468 lance) is not paid when its spell is gone. Probes heal-closes-the-cub-way-415-G112, heal-closes-the-any-spell-way-76-G112."
+        },
+        {
+          "id": "C5-002_G08_bag_action_takes_the_last_way",
+          "status": "DONE",
+          "severity": "P2",
+          "source": "CODE_SMOKE_FINDINGS.json (Gemini 4 Carbon Track 5) C5-002; REPORT_chatgpt_code_smoke_2026-11-30.md G08 (live at §643)",
+          "hypothesis": "refreshChoicesForState (group_108 C2-006) redrew the ways after eating, dropping or giving away without renderGame's dead-end check: throwing the extinguisher out of the bag at §643, the last light at §1013 or eating the melon at §90 left an empty list and no ending until F5.",
+          "verdict": "CONFIRMED (reproduced: §643, the extinguisher thrown out of the bag - no ways, no death screen; F5 showed «† Гибель»).",
+          "resolution": "DONE. refreshChoicesForState ends a paragraph whose last way the bag took, as renderGame does after an F5 (not with the pick-up dialog open - it decides first - and not on §1220). Gemini's open question 1 (§90): the existing rule stays - a paragraph with no usable way ends the adventure (GAME-01). Probes thrown-extinguisher-ends-643-G112, eaten-melon-ends-90-G112."
+        },
+        {
+          "id": "C5-003_G03_reload_after_a_won_fights_pickup",
+          "status": "DONE",
+          "severity": "P2",
+          "source": "CODE_SMOKE_FINDINGS.json (Gemini 4 Carbon Track 5) C5-003; REPORT_chatgpt_code_smoke_2026-11-30.md G03 (live at §233)",
+          "hypothesis": "The pick-up restore of group_108 C2-008 skipped every paragraph with enemies, so a way with things taken after the win (§58, 69, 233, 250, 303, 506, 567, 717) lost both halves of C2-008 across F5: the fight was offered again with the trophy already in the bag (and the ring could pass it), or the dialog vanished.",
+          "verdict": "CONFIRMED (reproduced: §233 won, «…(19)», the whistle taken, F5 - §233 with «⚔ Вступить в бой» and the whistle in the bag).",
+          "resolution": "DONE. The restore also runs on a fight paragraph when a way on was saved (next): the fight stays won (combatDone, the post-combat ways drawn) and the dialog opens with what was not taken; everything taken - straight on. The documented restart of a fight interrupted by F5 is unchanged. A 6d guard: every way with things on a fight paragraph is post_combat. Probes won-fight-pickup-survives-a-reload-233-G112, won-fight-all-taken-reload-goes-on-506-G112."
+        },
+        {
+          "id": "C5-004_G07_ring_drops_the_tower_windows",
+          "status": "DONE",
+          "severity": "P2",
+          "source": "CODE_SMOKE_FINDINGS.json (Gemini 4 Carbon Track 5) C5-004; REPORT_chatgpt_code_smoke_2026-11-30.md G07 (live at §722)",
+          "hypothesis": "ring_pass at §722 (the eagle met in the flight) listed 684 and 907 and dropped the windows 1075 and 836 the text still offers; §788 and §1150 dropped their Levitation windows (1192, 980), unlike §131 / §684.",
+          "verdict": "CONFIRMED (reproduced: §722 with the ring - only 684 and 907; §788 - only 690 and 817).",
+          "resolution": "DONE. ring_pass §722 [684,907,1075,836], §788 [690,817,1192], §1150 [690,817,980] - the Levitation window through makeChoiceBtn, for a charge (Gemini's open question 2: both updated, as at §131 / §684). Probes ring-keeps-the-tower-windows-722-G112, ring-keeps-the-levitation-window-788-G112."
+        },
+        {
+          "id": "C5-005_signets_weightless_only_in_the_engine",
+          "status": "DONE",
+          "severity": "P3",
+          "source": "CODE_SMOKE_FINDINGS.json (Gemini 4 Carbon Track 5) C5-005",
+          "hypothesis": "ITEM_SIZES made the signets weightless (group_107 C1-056) but src/registries/items.json had no slotCost for them - the drift CT2-017 had closed for the swords, the shield, the crossbow and the flask.",
+          "verdict": "CONFIRMED (source).",
+          "resolution": "DONE. items.json signet_emerald / signet_ruby slotCost 0; a 6d guard compares every ITEM_SIZES entry with the registry."
+        },
+        {
+          "id": "G01_twelve_eyes_out_of_reach",
+          "status": "DONE",
+          "severity": "P1",
+          "source": "REPORT_chatgpt_code_smoke_2026-11-30.md G01 (two route searches)",
+          "hypothesis": "With one eye a knight (CT1-029) no continuous route from the pearl (§457) earned twelve eyes: at most 10 reached §860, so §196 could not be opened by honest play.",
+          "verdict": "CONFIRMED by the maintainer's own search over the game graph (every condition waived, each group of knights counted once - §468 / §46 / §368 are the same two riders): at most 10 eyes reach §860 (§468 2 + §742 4 + §388 3 + §96 1); §742 and §805 exclude each other, §656 lies before the pearl; every «(N)» of the text is an edge of the graph. The FB2 reads «Соберите око каждого рыцаря».",
+          "resolution": "DONE (the author's decision, 2026-11-30): two eyes a knight - «их глазницы будут пусты», both eyes lie by their owners. pearl.eyes doubled at the nine encounters (§46 4, §96 2, §174 2, §368 2, §388 6, §468 4, §656 2, §742 8, §805 4); twelve now come e.g. from §468 + §742, and the pearl still goes out at twelve. CT1-029 superseded. Probes two-eyes-a-knight-388-G112, the-pearl-stops-at-twelve-742-G112; S-POWERS-PHONE reads «×2»."
+        },
+        {
+          "id": "G02_sec860_death_way_with_twelve_eyes",
+          "status": "DONE",
+          "severity": "P2",
+          "source": "REPORT_chatgpt_code_smoke_2026-11-30.md G02 (live)",
+          "hypothesis": "§860 «Если такого не припасено… — 1034»: the way to 1034 had no condition, so with twelve eyes the hero could still choose the death ending.",
+          "verdict": "CONFIRMED (reproduced: twelve eyes - both 196 and 1034 offered).",
+          "resolution": "DONE. §860 → 1034 carries inventory_missing {item: knight_eyes, count: 12}; passesInventoryCheck reads a count in a negative gate (fewer than N). Probes twelve-eyes-no-death-way-860-G112, eleven-eyes-only-the-death-way-860-G112."
+        },
+        {
+          "id": "G04_forgotten_spell_still_turned_back",
+          "status": "DONE",
+          "severity": "P2",
+          "source": "REPORT_chatgpt_code_smoke_2026-11-30.md G04 (live)",
+          "hypothesis": "§648 «вы забываете начисто все заклятия… Вычеркните» only zeroed the charges; spell_known checked the id alone, so after §648 the children's secret still turned the fireball back at §275 (and Weakness at §3, the Copy at §239).",
+          "verdict": "CONFIRMED (reproduced: §522 → §648 → §275 offered 523).",
+          "resolution": "DONE. spells_zero marks each spell forgotten; spell_known skips a forgotten spell (a merely spent one is still known); a spell granted again is known; a save from before the fix that saw §648 has its spent spells marked forgotten. Probes forgotten-fire-not-turned-back-275-G112, spent-fire-still-turned-back-275-G112."
+        },
+        {
+          "id": "G05_robbed_bag_takes_the_knowledge",
+          "status": "DONE",
+          "severity": "P2",
+          "source": "REPORT_chatgpt_code_smoke_2026-11-30.md G05 (live with hash setups)",
+          "hypothesis": "§642 clear_inventory emptied S.inventory - with it the story and knowledge flags (the dead merchant, the children's secret, the hidden door) that live there, so §132 offered a talk with the dead merchant again and §275 lost the reflection.",
+          "verdict": "CONFIRMED (reproduced: §642 left the bag empty of the flags).",
+          "resolution": "DONE. «Ваш заплечный мешок и деньги исчезли»: the bag and the money go; the story and knowledge flags stay, and so do the things worn outside the bag (0 places: the sword, the shield, the crossbow, the belt flask, the signets) - the maintainer's reading of the same sentence. The notification counts the things lost. Probes robbed-bag-keeps-what-is-known-and-worn-642-G112, robbed-bag-the-merchant-stays-dead-132-G112."
+        },
+        {
+          "id": "G06_ring_in_a_fight_the_hero_starts",
+          "status": "DONE",
+          "severity": "P2",
+          "source": "REPORT_chatgpt_code_smoke_2026-11-30.md G06 (live)",
+          "hypothesis": "CT1-007 excludes fights the hero starts himself, but §942 kept its ring_pass for every entry: from §87 «Будете драться с ним?» (the orc waits, unwilling) the ring still passed him.",
+          "verdict": "CONFIRMED (reproduced: §87 → 942 with the ring - the ring button). The maintainer's sweep of all 34 ring fights by entry: only §942 has entries where the hero attacks a foe who does not bar the way - §87 and §353 «нападать без предупреждения»; the others are entered when the foe charges, bars the way or the hero is forced.",
+          "resolution": "DONE. §942 ring_not_from [87, 353]: no ring button (and useRing refuses) when the hero came from there; from §544 («пройдёте мимо» - the orc draws first) the ring stays; an unknown origin (hash entry, old save) keeps it, like from_section. Probes no-ring-for-the-orc-you-attack-87-942-G112, ring-for-the-orc-who-draws-544-942-G112."
+        },
+        {
+          "id": "G09_desk_refills_the_spent_arrow",
+          "status": "DONE",
+          "severity": "P2",
+          "source": "REPORT_chatgpt_code_smoke_2026-11-30.md G09 (live with a hash revisit)",
+          "hypothesis": "The things-only batch of §724 offered what the bag did not hold, so the gold arrow pushed into the door at §1079 («вынуть обратно ее не удается») was offered again on a return to the desk.",
+          "verdict": "CONFIRMED (reproduced: both taken, the arrow spent at §1079, §724 offered the set again).",
+          "resolution": "DONE. The batch remembers what was taken from it (S.batchTaken, recorded by the pick-up dialog, kept across F5); a thing never taken (the rope) stays on offer. Probe spent-arrow-not-back-in-the-desk-724-G112."
+        },
+        {
+          "id": "G10_full_bag_loses_the_food_prize",
+          "status": "DONE",
+          "severity": "P2",
+          "source": "REPORT_chatgpt_code_smoke_2026-11-30.md G10 (live at §958)",
+          "hypothesis": "bet_payout food went into the bag only while there was room and the rest vanished without a word (§958 four apples, §1109 six bananas); a returned stake that did not fit vanished too.",
+          "verdict": "CONFIRMED (reproduced: a 7/7 bag at §958 - +12 gold, no apple, no dialog).",
+          "resolution": "DONE. What does not fit is offered in the pick-up dialog - make room, eat on the spot or leave it; an offered meal is a serving of its own (four apples are four rows; taken / eaten marks per row, kept across F5); a returned stake that does not fit is offered too. Probe dice-table-food-offered-full-bag-958-G112."
+        },
+        {
+          "id": "G11_staked_flask_loses_its_water",
+          "status": "DONE",
+          "severity": "P2",
+          "source": "REPORT_chatgpt_code_smoke_2026-11-30.md G11 (live)",
+          "hypothesis": "Staking the Orc's flask at §1212 took its water with it (the supply clamps to one flask), and a win at §931 returned the flask empty.",
+          "verdict": "CONFIRMED (reproduced: 4/4 staked, 2 at the roll, 2 after the win).",
+          "resolution": "DONE. The stake records the water that leaves with the flask (bet_stake.water) and a win brings it back. Probe staked-flask-comes-back-with-its-water-1212-G112."
+        },
+        {
+          "id": "G12_old_save_forgets_the_dead_merchant",
+          "status": "DONE",
+          "severity": "P2",
+          "source": "REPORT_chatgpt_code_smoke_2026-11-30.md G12 (source)",
+          "hypothesis": "merchant_dead came with group_107 on the first visit of §63; a save that had visited §63 before never got it, so §132 offered the talk with the dead merchant (314).",
+          "verdict": "CONFIRMED (source; a save of that shape imported in the browser offered 314).",
+          "resolution": "DONE. normalizeSave backfills merchant_dead from §63 in visited (the one-use merchant_loot is left alone), like princess_awake and barlad_dead. Probe old-save-remembers-the-dead-merchant-132-G112."
+        },
+        {
+          "id": "G13_victory_markers_on_the_wrong_landmarks",
+          "status": "DONE",
+          "severity": "P3",
+          "source": "REPORT_chatgpt_code_smoke_2026-11-30.md G13 (source)",
+          "hypothesis": "The Lesovichok's victory (§303, by a roadside maple) stood on the talking cottage (shown only once §163 was visited); Barlad Dert's (§823, his study, §81) stood on the Princess's chambers.",
+          "verdict": "CONFIRMED (source).",
+          "resolution": "DONE. Map nodes ow_roadside_maple «Клён у дороги» (§79, §303; next to the ravine bridge) and ci_wizard_study «Кабинет волшебника» (§81, §823 and the study's §297 / 411 / 489 / 623 / 797 / 850; §81 left the Princess's chambers), titles in the four locales (map keys 45), the two encounters moved. Probes lesovichok-marker-at-the-maple-303-G112, barlad-marker-in-his-study-823-G112."
+        },
+        {
+          "id": "C5-006_T03_checks_called_the_engine",
+          "status": "DONE",
+          "severity": "P2",
+          "source": "CODE_SMOKE_FINDINGS.json (Gemini 4 Carbon Track 5) C5-006; REPORT_chatgpt_code_smoke_2026-11-30.md T03",
+          "hypothesis": "Several checks called takeItem / dropItemModal / useFlask / goTo / openMenu or stripped .on instead of pressing the buttons - a detached button would still pass (§724, §84, §462, §252, §389, §1214, C12, S3, S-PICKER-PHONE).",
+          "verdict": "CONFIRMED (source).",
+          "resolution": "DONE. The pick-up dialog is driven through its buttons (clickSel / takeRow: the take button of a row, the discard button, «Готово»), the flask by #flask-use, C12 clicks the way back from §526, S3 the menu button, S-PICKER-PHONE taps «Готово» and the Fire button. Setup still prepares the hero through S, as the probe files say (grey-box)."
+        },
+        {
+          "id": "C5-007_T04_weak_verdicts",
+          "status": "DONE",
+          "severity": "P2",
+          "source": "CODE_SMOKE_FINDINGS.json (Gemini 4 Carbon Track 5) C5-007; REPORT_chatgpt_code_smoke_2026-11-30.md T04",
+          "hypothesis": "C18-203 passed with an empty list after F5, B2 read only «ожидает», C12 never started the +1 fight, bear-key-opens-835 ignored a death, the restart probe clicked a hidden button from a living hero and navigated away before checking.",
+          "verdict": "CONFIRMED (source).",
+          "resolution": "DONE. C18-203 requires the drawn branch (a way, or the death screen); B2 reads the active / waiting / dead pills and the hp bar height; C12 starts the +1 fight (playerMod 1, the flag cleared); bear-key requires no death; the restart probe dies by a choice (§847 → 960), clicks the visible «Начать заново» and reads the title screen before any forced navigation."
+        },
+        {
+          "id": "C5-008_phantom_C21_and_unguarded_rows",
+          "status": "DONE",
+          "severity": "P2",
+          "source": "CODE_SMOKE_FINDINGS.json (Gemini 4 Carbon Track 5) C5-008",
+          "hypothesis": "Gate probe G-15 sent the betting reload (C21) to smoke_run.js, which had no C21; B4, A3, A14, A17, C9, C20, C29, C30, C31 and the B5 eat-now / map-control targets had no live guard.",
+          "verdict": "CONFIRMED (source).",
+          "resolution": "DONE. smoke_run.js: C21 (the stake charged once, the router roll and «Продолжить» across F5, the payout once) and B4 (the creation and spell screens: 8 spells, no Indifference, the counter, ten picks, 44 px steppers); B5 measures the dialog's eat-now, S-MAP-CLOSE-PHONE the map controls; probes for A3, A14, A17 (three bridges), C9, C20, C29, C30 (two), C31 (fullscreen)."
+        },
+        {
+          "id": "T01_wrong_answer_probe_ignores_the_attempt",
+          "status": "DONE",
+          "severity": "P3",
+          "source": "REPORT_chatgpt_code_smoke_2026-11-30.md T01",
+          "hypothesis": "quoted-wrong-answer-fr-1113-G111 checked the paragraph only; an ignored answer would pass.",
+          "verdict": "CONFIRMED (source).",
+          "resolution": "DONE. The probe types and submits through the field and reads one attempt spent and the counter on screen."
+        },
+        {
+          "id": "T02_guardhouse_probe_reads_only_the_list",
+          "status": "DONE",
+          "severity": "P2",
+          "source": "REPORT_chatgpt_code_smoke_2026-11-30.md T02",
+          "hypothesis": "ring-past-the-guardhouse-588-G111 checked the destination list; a trophy given on the way would pass.",
+          "verdict": "CONFIRMED (source).",
+          "resolution": "DONE. The probe follows the only way and checks the bag (the ring alone), the gold and that no dialog opens."
+        },
+        {
+          "id": "E01-E05_environment_limits",
+          "status": "VERIFIED_RESOLVED",
+          "source": "REPORT_chatgpt_code_smoke_2026-11-30.md E01-E05",
+          "hypothesis": "The agent could not launch Chromium in its sandbox (E01), had a fixed 1363 × 936 viewport (E02: B1, B5, C15, C16, C17, C23 BLOCKED), no Russian-layout key event (E03: C19), could not tell the font of the Cyrillic glyphs (E04: C14 UNCLEAR) or see a fullscreen change (E05: C31 UNCLEAR).",
+          "verdict": "NOT GAME DEFECTS (limits of the agent's environment, as the report says).",
+          "resolution": "The rows run in the maintainer's live runs: smoke C15 at 1440 px, C16 / C17-phone / B5 / S-* at 412 × 915 and landscape, C19 with the RU-layout key, C14 reads the loaded faces and Forum on the Russian heading; the new probe map-fullscreen-takes-the-whole-map-C31-G112 sees the map shell go fullscreen with its controls."
+        }
+      ]
     },
     "group_111_2026_11_19_chatgpt_live": {
       "comment": "The live runs of 2026-11-19 by ChatGPT on the published build of 73d2d24 (registry v2.212): the full smoke of all 92 checklist rows plus the maintainer's tasks M1-M3 (95 verdicts: 86 PASS, 5 FAIL, 1 BLOCKED, 3 N/A) and a targeted recheck of the Carbon repairs (4 new findings). Reports kept out of git in _handoff/smoke_2026_11_19/: REPORT_chatgpt_smoke_2026-11-19.md (SHA-256 c8dd54962ed044c75e55f2415fc68dc1d0125cb5eedf36da9073c19f2bc9fe58), anomalies_chatgpt_smoke_2026-11-19.json (16a4fd7658492efb71439d993dc7593d50108af1c34b89402bab7b1bd43d3826), screenshots_chatgpt_smoke_2026-11-19.zip (63 images, edddb5a75e24278dad5f98e7e8ec9c5c098a69fa3ba03dfcba4c9e49ebbe4d44), RECHECK_Carbon_2026-11-19_RU.md (4ae728f658c4c9873968e920cc756ff5d5ee2364ddd238787b99521a1d7224b2), Carbon_live_evidence_2026-11-19.zip (9 images, b2e5ffbbc0d93a5eaea6ee9082e8f92adc3662278439c900e4480f0914f43558). All 9 findings confirmed and fixed: 2 P2 (the copper ring), 4 P3 in the game, 3 P3 in the checklist.",
@@ -1193,7 +1389,8 @@
           "status": "DONE",
           "hypothesis": "Holding \"black_pearl\" should allow killing Green Knights across encounters until 12 eyes have been generated, collecting 1 eye per slain knight (4 eyes per bag slot) for the 12-eye table puzzle at §860 → §196.",
           "note": "§457: the pearl strikes every Green Knight, an eye from each, four eyes to a bag place, until twelve. The author chose to implement it.",
-          "resolution": "DONE. «⚫ Зажать чёрную жемчужину» at the nine Green Knight encounters (§46, 96, 174, 368, 388, 468, 656, 742, 805); the eyes are one stack (four to a place); after twelve the pearl is spent."
+          "resolution": "DONE. «⚫ Зажать чёрную жемчужину» at the nine Green Knight encounters (§46, 96, 174, 368, 388, 468, 656, 742, 805); the eyes are one stack (four to a place); after twelve the pearl is spent.",
+          "superseded": "v2.214 (group_112 G01, 2026-11-30): the author's decision - two eyes a knight («их глазницы будут пусты»); with one eye a knight no route earned more than 10 of the twelve §860 asks"
         },
         {
           "id": "CT1-030_sec468_timing_mismatch",

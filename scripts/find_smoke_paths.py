@@ -1122,6 +1122,86 @@ SCENARIOS = [
         "state_route": "1) Hash-load #88: take the ring, «Готово».\n2) Hash-load #1177, press the ring button, choose a door.\n3) Verify as described; separately hash-load #588 and press the ring button.",
         "commit": "group_111",
     },
+    # ── group_112 ──
+    {
+        "id": "heal_button_closes_the_spell_way_sec415",
+        "target": 415,
+        "what_to_check": "With exactly one Healing charge and STAMINA below the maximum press «💚 Исцеление» in the sidebar: «Истратить заклятие Исцеления на медвежонка (84)» becomes unavailable at once and a click on it stays on §415 (group_112 C5-001). The same at §76 for «…отдать заклятие (487)».",
+        "commit": "group_112",
+    },
+    # ── group_112 ──
+    {
+        "id": "bag_discard_ends_sec643",
+        "target": 643,
+        "must_visit": [335],
+        "what_to_check": "Carry the fire extinguisher (§335) into §643 and throw it out of the bag (🗑 in the sidebar): «† Гибель» opens at once, not an empty list until F5 (group_112 C5-002 / G08).",
+        "commit": "group_112",
+    },
+    # ── group_112 ──
+    {
+        "id": "won_fight_pickup_reload_sec233",
+        "target": 233,
+        "what_to_check": "Win the fight, choose «…(19)», take the bronze whistle in the pick-up dialog, press F5 before «Готово»: the dialog opens again with the copper key and the fight is not offered again; «Готово» leads to §19 (group_112 C5-003 / G03).",
+        "commit": "group_112",
+    },
+    # ── group_112 ──
+    {
+        "id": "twelve_eyes_sec860",
+        "target": 860,
+        "must_visit": [457,468,742],
+        "what_to_check": "Two eyes a knight (the author's decision, 2026-11-30): the black pearl at §468 gives 4 eyes, at §742 8 - twelve; at §860 only «Имеются 12 глаз Зеленых рыцарей (196)» is offered, and without twelve only 1034 (group_112 G01, G02).",
+        "state_route": "1) Hash-load #457: take the black pearl.\n2) Hash-load #468: «⚫ Зажать чёрную жемчужину (482)» - four eyes.\n3) Hash-load #742: the pearl again - twelve, the pearl goes out.\n4) Hash-load #860: only (196).",
+        "commit": "group_112",
+    },
+    # ── group_112 ──
+    {
+        "id": "forgotten_spell_sec275",
+        "target": 275,
+        "must_visit": [522,648],
+        "what_to_check": "After the children's secret (§522) and the enchanted water (§648) the fireball at §275 cannot be turned back - the spell is forgotten, «† Гибель»; with Fire only spent (not forgotten) «Обратить огненный шар на шпиона (523)» is offered (group_112 G04).",
+        "state_route": "1) Hash-load #522 (the secret).\n2) Hash-load #648 (the water).\n3) Hash-load #275: no way to 523.",
+        "commit": "group_112",
+    },
+    # ── group_112 ──
+    {
+        "id": "robbed_bag_sec642",
+        "target": 642,
+        "what_to_check": "With a sword in hand, the children's secret or the old man's door knowledge, reach §642: the bag and the money are gone; the knowledge, the story flags (the dead merchant) and the things worn outside the bag stay (group_112 G05).",
+        "commit": "group_112",
+    },
+    # ── group_112 ──
+    {
+        "id": "ring_orc_sec942",
+        "target": 942,
+        "must_visit": [88],
+        "what_to_check": "With the ring (§88): from §87 «Будете драться с ним (942)» there is no ring button at §942; from §544 «Пройдёте мимо, ничего не сказав (942)» there is (group_112 G06).",
+        "state_route": "1) Hash-load #88: take the ring.\n2) Hash-load #87 and choose (942): no ring.\n3) Hash-load #544 and choose (942): the ring button.",
+        "commit": "group_112",
+    },
+    # ── group_112 ──
+    {
+        "id": "ring_tower_sec722",
+        "target": 722,
+        "must_visit": [88],
+        "what_to_check": "With the ring at §722 (the eagle met in the flight) «💍 Надеть медное кольцо и пройти мимо» leaves all four windows 684 / 907 / 1075 / 836 (group_112 G07).",
+        "state_route": "1) Hash-load #88: take the ring.\n2) Hash-load #722 and press the ring button.",
+        "commit": "group_112",
+    },
+    # ── group_112 ──
+    {
+        "id": "desk_arrow_sec724",
+        "target": 724,
+        "what_to_check": "Take the gold arrow from the desk at §724, push it into the door at §893 → 1079, come back to §724: the desk does not offer the arrow again - only the rope if it was left (group_112 G09).",
+        "state_route": "1) Hash-load #724: take the arrow (and the rope), «Готово».\n2) Go #980 → #893 → (1079).\n3) Hash-load #724: nothing (or only the rope) on offer.",
+        "commit": "group_112",
+    },
+    # ── group_112 ──
+    {
+        "id": "dice_table_full_bag_sec958",
+        "target": 958,
+        "what_to_check": "With a full bag win at the dice table (§1212 → 1062 → 887 → 958): the four apples come in the pick-up dialog - make room, eat one on the spot or leave them (group_112 G10). A full Orc's flask staked at §1212 and won back at §931 is full again (G11).",
+        "commit": "group_112",
+    },
     # ── group_107 ──
     {
         "id": "black_pearl_sec468",

@@ -75,6 +75,9 @@ function refreshChoicesForState(){
     const dead=document.getElementById('end-death'); if(dead&&dead.classList.contains('on')) return;
     const sec=locSec(S.section); if(!sec||sec.riddle||sec.dice_roll||sec.dice_check||sec.dice_loot) return;
     if(sec.stake_picker) renderStakePicker(sec); else renderChoices(sec);
+    // group_112 C5-002 / G08: eating, dropping or giving away took the last way on (sec.643 the extinguisher, sec.1013 the light, sec.90 the melon) -
+    // the same end renderGame draws after an F5, at once (not an empty list until a reload); the pick-up dialog decides first
+    if(!sec.stake_picker&&!(sec.enemies&&sec.enemies.length)&&!sec.has_luck&&S.section!==1220&&!(dead&&dead.classList.contains('on'))&&!document.getElementById('modal-inventory').classList.contains('on')&&(sec.choices||[]).filter(ch=>passesInventoryCheck(ch)&&passesGoldCheck(ch)).length===0){ playSound('death'); showDeathOverlay({sec:sec,secKey:String(S.section)}); }
   }catch(e){}
 }
 function normalizeSave(s){
@@ -94,6 +97,8 @@ function normalizeSave(s){
   if(s.pendingPickup&&!(typeof s.pendingPickup==='object'&&typeof s.pendingPickup.section==='number'&&Array.isArray(s.pendingPickup.items))) s.pendingPickup=null; // group_108 C2-008: an interrupted pick-up dialog
   if(s.pendingPickup){ s.pendingPickup.items=s.pendingPickup.items.filter(it=>typeof it==='string'||(it&&typeof it==='object'&&typeof it.id==='string')).map(it=>typeof it==='string'?it.replace(/[<>&"'`]/g,''):Object.assign({},it,{id:it.id.replace(/[<>&"'`]/g,'')},it.kind==='food'?{stamina:(typeof it.stamina==='number'&&isFinite(it.stamina))?it.stamina:0}:{})); if(typeof s.pendingPickup.next!=='number') s.pendingPickup.next=null; }
   s.spells=s.spells.filter(sp=>sp&&typeof sp==='object'&&typeof sp.id==='string').map(sp=>Object.assign({},sp,{remaining:(typeof sp.remaining==='number'&&isFinite(sp.remaining))?sp.remaining:0}));
+  s.spells.forEach(sp=>{ if(sp.forgotten!==undefined&&typeof sp.forgotten!=='boolean') delete sp.forgotten; }); // group_112 G04
+  if(Array.isArray(s.visited)&&s.visited.map(Number).includes(648)&&!s.spells.some(sp=>typeof sp.forgotten==='boolean')) s.spells.forEach(sp=>{ if(!(sp.remaining>0)) sp.forgotten=true; }); // group_112 G04: a save from before the fix that drank at sec.648
   if(!Array.isArray(s.visited))   s.visited=[];
   if(typeof s.notes!=='string')   s.notes='';
   if(typeof s.gold!=='number')    s.gold=0;
@@ -122,16 +127,19 @@ function normalizeSave(s){
   }
   if(typeof s.batchPicked!=='object'||s.batchPicked===null||Array.isArray(s.batchPicked)) s.batchPicked={};
   for(const k of Object.keys(s.batchPicked)){ if(!/^\d+:\d+$/.test(k)) delete s.batchPicked[k]; }
+  if(typeof s.batchTaken!=='object'||s.batchTaken===null||Array.isArray(s.batchTaken)) s.batchTaken={}; // group_112 G09: what left a batch of things
+  for(const k of Object.keys(s.batchTaken)){ if(!/^\d+:\d+$/.test(k)||!Array.isArray(s.batchTaken[k])){ delete s.batchTaken[k]; continue; } s.batchTaken[k]=s.batchTaken[k].filter(x=>typeof x==='string').map(x=>x.replace(/[<>&"'`]/g,'')); }
+  if(s.pendingPickup&&s.pendingPickup.batch!==undefined&&!(typeof s.pendingPickup.batch==='string'&&/^\d+:\d+$/.test(s.pendingPickup.batch))) delete s.pendingPickup.batch;
   if(typeof s.luckChecks!=='object'||s.luckChecks===null||Array.isArray(s.luckChecks)) s.luckChecks={}; // group_81 B-07: persisted luck rolls
   // group_85 AS-13: saves made before the story flags existed have the deed scenes in visited already
   // (first-visit grants never fire again) - backfill the flags from visited, idempotently.
   if(s.cameFrom===undefined) s.cameFrom=null; // group_85 AS-01
   if(s.carryOver===undefined||(s.carryOver&&typeof s.carryOver!=='object')) s.carryOver=null; if(!s.postCombatDone||typeof s.postCombatDone!=='object'||Array.isArray(s.postCombatDone)) s.postCombatDone={}; // group_87 PL-41 / PL-20
   if(typeof s.betRoundId!=='number') s.betRoundId=0; if(!s.betLedger||typeof s.betLedger!=='object'||Array.isArray(s.betLedger)) s.betLedger={}; if(s.pendingDiceRoll===undefined||(s.pendingDiceRoll&&typeof s.pendingDiceRoll!=='object')) s.pendingDiceRoll=null; // group_85 AS-14
-  if(Array.isArray(s.visited)&&Array.isArray(s.inventory)){ const vis=s.visited.map(Number); const has=f=>s.inventory.some(it=>it===f); if((vis.includes(627)||vis.includes(976))&&!has('princess_awake')) s.inventory.push('princess_awake'); if(vis.includes(81)&&!has('barlad_dead')) s.inventory.push('barlad_dead'); }
+  if(Array.isArray(s.visited)&&Array.isArray(s.inventory)){ const vis=s.visited.map(Number); const has=f=>s.inventory.some(it=>it===f); if((vis.includes(627)||vis.includes(976))&&!has('princess_awake')) s.inventory.push('princess_awake'); if(vis.includes(81)&&!has('barlad_dead')) s.inventory.push('barlad_dead'); if(vis.includes(63)&&!has('merchant_dead')) s.inventory.push('merchant_dead'); /* group_112 G12: merchant_dead came with group_107 - an older save that saw sec.63 has the deed in visited */ }
   if(typeof s.riddle_attempts!=='number') s.riddle_attempts=0;
   if(typeof s.sec436_force!=='boolean') s.sec436_force=false; // §436 Force-on-tree round-trip flag
-  if(s.bet_stake===undefined) s.bet_stake=null; // betting Phase B2 — current wager (gold/item) or null
+  if(s.bet_stake===undefined) s.bet_stake=null; if(s.bet_stake&&typeof s.bet_stake==='object'&&s.bet_stake.water!==undefined&&!(typeof s.bet_stake.water==='number'&&isFinite(s.bet_stake.water)&&s.bet_stake.water>=0)) delete s.bet_stake.water; // group_112 G11 // betting Phase B2 — current wager (gold/item) or null
   if(!Array.isArray(s.summonsUsed)) s.summonsUsed=[]; // combat-summon items already spent (once per journey)
   return s;
 }
@@ -603,7 +611,7 @@ function renderInvModalCurrent(){
       btn.textContent='🍴';btn.disabled=true;btn.style.opacity='.4';
       return;
     }
-    if(S.inventory.some(it=>canonItem(it)===canonItem(item))){
+    if(offerTaken(item)){ // group_112 G10
       btn.textContent=t('v_meshke_2');btn.disabled=true;btn.style.opacity='.4';
       const eb2=document.getElementById('inv-eatnow-'+i); if(eb2){eb2.disabled=true;eb2.style.opacity='.4';} // group_81 B-02: carried food is eaten from the bag
     } else if(getBagUsed()+getItemSize(item)>getBagSize()){
@@ -614,11 +622,13 @@ function renderInvModalCurrent(){
   });
 }
 
+// group_112 G10: is an offered entry already dealt with? A meal by itself (the dice table pays four apples), a thing by what the bag holds
+function offerTaken(it){ if(it&&typeof it==='object'&&it.kind==='food') return !!it._taken; return !!(S&&Array.isArray(S.inventory)&&S.inventory.some(x=>canonItem(x)===canonItem(it))); }
 function eatFoundItem(idx){
   if(!S)return;
   const item=pendingItems[idx];
   if(!item||typeof item!=='object'||item.kind!=='food'||item._eaten)return;
-  if(S.inventory.some(it=>canonItem(it)===canonItem(item)))return; // group_81 B-02: already carried - one serving, from the bag
+  if(offerTaken(item))return; // group_81 B-02: already carried - one serving, from the bag (group_112 G10: this serving, not a same-named one)
   if(S.stamina>=S.staminaMax){showItemNotification([t('vynoslivost_uzhe_polnaya')]);return;}
   const before=S.stamina;
   S.stamina=Math.min(S.staminaMax,S.stamina+item.stamina);
@@ -634,9 +644,10 @@ function eatFoundItem(idx){
 function takeItem(idx){
   if(!S)return;
   const item=pendingItems[idx];
-  if(!item||item._eaten||S.inventory.some(it=>canonItem(it)===canonItem(item)))return;
+  if(!item||item._eaten||offerTaken(item))return;
   if(getBagUsed()+getItemSize(item)>getBagSize())return;
-  S.inventory.push(item);
+  if(item&&typeof item==='object'&&item.kind==='food'){ item._taken=true; S.inventory.push({id:item.id,kind:'food',stamina:item.stamina}); } else S.inventory.push(item); // group_112 G10
+  if(S.pendingPickup&&typeof S.pendingPickup.batch==='string'){ S.batchTaken=S.batchTaken||{}; const bt=S.batchTaken[S.pendingPickup.batch]=S.batchTaken[S.pendingPickup.batch]||[]; if(!bt.includes(canonItem(item))) bt.push(canonItem(item)); } // group_112 G09: the desk remembers what left it
   if(canonItem(item)==='water_flask'){ S.flask=Math.min(flaskMax(),(S.flask||0)+2); } // group_100 AR-18: «флягу с водой» - it comes full
   if(canonItem(item)==='diving_suit'&&!S.suitLuck){ S.suitLuck=true; const lb=S.luck; S.luck=Math.min(S.luckMax,S.luck+1); if(S.luck>lb){ logEvent('gain','+ 1'+t('udachi'),invDisplay(item)); showItemNotification(['+ 1'+t('udachi')]); } } // group_107 C1-062: «если вы его берете, то добавьте себе 1 УДАЧУ»
   logEvent('gain','+ '+invDisplay(item),t('v_meshok'));
@@ -908,9 +919,12 @@ function renderGame(opts){
     // the cleared state. clear_inventory empties S.inventory; gold_zero
     // resets S.gold to 0.
     if(ai.clear_inventory){ S.arrowsLeft={}; /* group_101 E-005 */
-      const lostCount=S.inventory.length;
+      // group_112 G05: the bag and the money go; the story and knowledge flags (the dead merchant, the children's secret, the hidden door)
+      // and the things worn outside the bag (0 places: the sword, the shield, the crossbow, the belt flask, the signets) stay
+      const kept=it=>STORY_FLAGS.has(canonItem(it))||KNOWLEDGE_FLAGS.has(canonItem(it))||(typeof it==='string'&&ITEM_SIZES[canonItem(it)]===0);
+      const lostCount=S.inventory.filter(it=>!kept(it)).length;
       if(lostCount>0){
-        S.inventory=[];
+        S.inventory=S.inventory.filter(kept);
         notifications.push(t('ves_inventar')+lostCount+')');
         logEvent('loss',t('ves_inventar_2'),t('predmetov_poteryano')+lostCount);
       }
@@ -1014,17 +1028,21 @@ function renderGame(opts){
     // group_100 (Argon fidelity): the flask filled at a spring / emptied for the dying bandit; spells wiped by the enchanted water
     if(ai.flask_fill){ const fb=S.flask||0; S.flask=flaskMax(); /* springs fill every flask */ if(S.flask>fb){ statNotifs.push(t('ui_flask_filled')); logEvent('gain',t('ui_flask_filled'),''); } }
     if(ai.flask_zero){ if((S.flask||0)>0){ S.flask=Math.max(0,(S.flask||0)-2); /* «два больших глотка» - one flask is given */ statNotifs.push(t('ui_flask_emptied')); logEvent('loss',t('ui_flask_emptied'),''); } }
-    if(ai.spells_zero&&Array.isArray(S.spells)){ let lost=0; S.spells.forEach(sp=>{ lost+=(sp.remaining||0); sp.remaining=0; }); if(lost>0){ statNotifs.push(t('ui_spells_forgotten')); logEvent('loss',t('ui_spells_forgotten'),''); } }
-    if(ai.spell_grant){ const g=ai.spell_grant; const gs=S.spells.find(x=>x.id===g.id); const gc=g.charges||1; if(gs) gs.remaining+=gc; else S.spells.push({id:g.id,remaining:gc}); const gd=SPELLS.find(x=>x.id===g.id); statNotifs.push('+ '+(gd?gd.icon+' ':'')+spellText(g.id).name+' ×'+gc); logEvent('gain',(gd?gd.icon:'')+t('zaklyatie')+spellText(g.id).name,'+'+gc); } // group_87 PL-39: a spell granted by the story (sec.520)
+    if(ai.spells_zero&&Array.isArray(S.spells)){ let lost=0; S.spells.forEach(sp=>{ lost+=(sp.remaining||0); sp.remaining=0; sp.forgotten=true; /* group_112 G04: struck out, not merely spent */ }); if(lost>0){ statNotifs.push(t('ui_spells_forgotten')); logEvent('loss',t('ui_spells_forgotten'),''); } }
+    if(ai.spell_grant){ const g=ai.spell_grant; const gs=S.spells.find(x=>x.id===g.id); const gc=g.charges||1; if(gs){ gs.remaining+=gc; gs.forgotten=false; } else S.spells.push({id:g.id,remaining:gc,forgotten:false}); /* group_112 G04 */ const gd=SPELLS.find(x=>x.id===g.id); statNotifs.push('+ '+(gd?gd.icon+' ':'')+spellText(g.id).name+' ×'+gc); logEvent('gain',(gd?gd.icon:'')+t('zaklyatie')+spellText(g.id).name,'+'+gc); } // group_87 PL-39: a spell granted by the story (sec.520)
   if(ai.luck_add){const lb=S.luck;S.luck=Math.min(S.luckMax,S.luck+ai.luck_add);const inc=S.luck-lb;if(inc>0)statNotifs.push('+ '+inc+t('udachi'));} // group_87 PL-06: report the actual increment
     if(ai.dragon_strength){S.dragonKillsLeft=3;statNotifs.push('+ 5'+t('masterstva')+' ('+t('sila_drakona')+')');logEvent('gain','+ 5'+t('masterstva'),t('sila_drakona'));}
     if(ai.luck_sub){S.luck=Math.max(0,S.luck-ai.luck_sub);statNotifs.push('− '+ai.luck_sub+t('udachi'));}
     if(statNotifs.length>0){updateHUD();saveGame();showItemNotification(statNotifs);}
   }
   // group_108 C2-008: a pick-up dialog that a reload interrupted opens again with what was not taken (a trophy offer waits for the win)
-  if(!firstVisit&&S.pendingPickup&&S.pendingPickup.section===S.section&&!(sec.enemies&&sec.enemies.length)&&!document.getElementById('modal-inventory').classList.contains('on')&&!document.getElementById('end-death').classList.contains('on')){
-    const pp=S.pendingPickup; const left=(pp.items||[]).filter(it=>!(it&&it._eaten)&&!S.inventory.some(x=>canonItem(x)===canonItem(it)));
-    if(left.length){ const nx=pp.next; showInventoryModal(left,[]); if(nx){ S.pendingPickup.next=nx; window._invModalOnDone=()=>goTo(nx); saveGame(); } }
+  if(!firstVisit&&S.pendingPickup&&S.pendingPickup.section===S.section&&(!(sec.enemies&&sec.enemies.length)||typeof S.pendingPickup.next==='number')&&!document.getElementById('modal-inventory').classList.contains('on')&&!document.getElementById('end-death').classList.contains('on')){
+    const pp=S.pendingPickup;
+    // group_112 C5-003 / G03: a way on with things (sec.233 → 19 the whistle and the key) is taken only after the win - an F5 before «Готово»
+    // keeps the fight won and the dialog open (the eight post_combat acquires: sec.58, 69, 233, 250, 303, 506, 567, 717)
+    if(sec.enemies&&sec.enemies.length&&!sec.post_combat_items){ combatDone[S.section]=true; try{ renderChoices(sec); }catch(e){} }
+    const left=(pp.items||[]).filter(it=>!(it&&it._eaten)&&!offerTaken(it)); // group_112 G10: an offered meal counts by itself
+    if(left.length){ const nx=pp.next, nb=pp.batch; showInventoryModal(left,[]); if(nb&&S.pendingPickup){ S.pendingPickup.batch=nb; window._invModalOnDone=()=>{ try{ renderChoices(locSec(S.section)); }catch(e){} }; saveGame(); } /* group_112 G09 */ if(nx){ S.pendingPickup.next=nx; window._invModalOnDone=()=>goTo(nx); saveGame(); } }
     else { S.pendingPickup=null; saveGame(); if(pp.next){ goTo(pp.next); return; } }
   } else if(S.pendingPickup&&S.pendingPickup.section!==S.section){ S.pendingPickup=null; }
   // Betting stake-commit + payout (group_41). Runs EVERY visit (not first-visit
@@ -1261,6 +1279,7 @@ function useHealing(){
   logEvent('gain',t('zaklyatie_isceleniya'),t('8_vynoslivosti'));
   updateHUD();saveGame();
   showItemNotification([t('iscelenie_8_vynoslivosti')]);
+  refreshChoicesForState(); // group_112 C5-001: the charge is gone - a way that needs it (sec.415 the cub, sec.76 / sec.174 any spell) closes now
 }
 // §950: Healing cast DURING combat (the HUD heal button is hidden behind the
 // combat overlay). Rendered as a combat-modal button when the section's
@@ -1328,12 +1347,12 @@ function passesInventoryCheck(ch){
   if(!ch) return true;
   // group_83 PT-01: negative gate - the choice is offered only while the item / flag is ABSENT
   // (sec.627/976 «если волшебник жив» -> 1120 disappears once barlad_dead exists).
-  if(ch.food_offer){ if(!S||!S.inventory||!S.inventory.some(it=>it&&typeof it==='object'&&it.kind==='food')) return false; } /* group_100: «дадите им поесть» needs food */ if(ch.inventory_missing){ if(!S||!S.inventory) return false; const miss=ch.inventory_missing; const misses=Array.isArray(miss)?miss:[miss]; if(S.inventory.some(it=>misses.some(m=>canonItem(it)===canonItem(m)))) return false; } /* group_107 C1-009: a list - none of them may be held */
+  if(ch.food_offer){ if(!S||!S.inventory||!S.inventory.some(it=>it&&typeof it==='object'&&it.kind==='food')) return false; } /* group_100: «дадите им поесть» needs food */ if(ch.inventory_missing){ if(!S||!S.inventory) return false; const miss=ch.inventory_missing; if(miss&&typeof miss==='object'&&!Array.isArray(miss)&&miss.item){ if(S.inventory.filter(it=>canonItem(it)===canonItem(miss.item)).reduce((n,it)=>n+((it&&typeof it==='object'&&it.kind==='stack')?(Number(it.count)||0):1),0)>=(miss.count||1)) return false; } /* group_112 G02: fewer than N (sec.860 → 1034 only without twelve eyes) */ else { const misses=Array.isArray(miss)?miss:[miss]; if(S.inventory.some(it=>misses.some(m=>canonItem(it)===canonItem(m)))) return false; } } /* group_107 C1-009: a list - none of them may be held */
   // group_85 batch 8: a choice retired by canon adjudication keeps its index (choice labels are positional per locale) but never renders
   if(ch.retired) return false;
   // group_107: «напиться из твоей фляги» needs water in the flask (C1-018); the children's secret turns back only a spell you know (C1-031)
   if(ch.flask_condition&&(!S||(S.flask||0)<ch.flask_condition)) return false;
-  if(ch.spell_known&&!(S&&Array.isArray(S.spells)&&S.spells.some(sp=>sp&&sp.id===ch.spell_known))) return false;
+  if(ch.spell_known&&!(S&&Array.isArray(S.spells)&&S.spells.some(sp=>sp&&sp.id===ch.spell_known&&!sp.forgotten))) return false; // group_112 G04: a spent spell is still known, a forgotten one (sec.648) is not
   // group_85 AS-01: origin gate - «если вы пришли с параграфа N» (permissive when the origin is unknown: hash entry, old saves)
   if(ch.from_section!==undefined&&ch.from_section!==null){ const from=(S&&S.cameFrom!==undefined&&S.cameFrom!==null)?Number(S.cameFrom):null; if(from!==null&&from!==Number(ch.from_section)) return false; }
   // group_85 AS-02: inventory_all - EVERY listed item / flag must be present (inventory_condition arrays stay OR)
@@ -1806,9 +1825,10 @@ function makeBatchBtn(ch, choiceIndex){
   // make room first - and stays on offer until everything in it is in the bag.
   if((ch.pickup_batch||[]).every(ent=>!(ent&&typeof ent==='object'&&ent.food))){
     btn.style.borderColor='var(--gold)';btn.style.color='var(--gold)';btn.innerHTML=ch.label;
-    const missing=()=>(ch.pickup_batch||[]).filter(it=>!S.inventory.some(x=>canonItem(x)===canonItem(it)));
+    const taken=()=>(S.batchTaken&&Array.isArray(S.batchTaken[key]))?S.batchTaken[key]:[]; // group_112 G09: the arrow pushed into the door at sec.1079 does not grow back in the desk
+    const missing=()=>(ch.pickup_batch||[]).filter(it=>!taken().includes(canonItem(it))&&!S.inventory.some(x=>canonItem(x)===canonItem(it)));
     if(!missing().length){ btn.disabled=true;btn.style.opacity='0.5';btn.innerHTML='\u2713 '+t('sobrano'); return btn; }
-    btn.onclick=()=>{ const m=missing(); if(!m.length) return; showInventoryModal(m,[]); window._invModalOnDone=()=>{ try{ renderChoices(locSec(S.section)); }catch(e){} }; };
+    btn.onclick=()=>{ const m=missing(); if(!m.length) return; showInventoryModal(m,[]); if(S.pendingPickup){ S.pendingPickup.batch=key; saveGame(); } window._invModalOnDone=()=>{ try{ renderChoices(locSec(S.section)); }catch(e){} }; };
     return btn;
   }
   if(done){btn.disabled=true;btn.style.opacity='0.5';btn.innerHTML='\u2713 '+t('sobrano');return btn;}
@@ -1919,7 +1939,7 @@ function makeChoiceBtn(ch, duringCombat, choiceIndex){
     } else {
       // group_107 C1-005 / C1-011: «любое заклятие» - the reader picks which charge goes when several kinds are held
       btn.onclick=()=>{
-        const go=id=>{useSpell(id);applyChoiceGoldCost(ch);applyChoiceConsume(ch);applyChoiceAcquires(ch,()=>goTo(ch.target));};
+        const go=id=>{ if(!id||getSpellRemaining(id)<=0){ refreshChoicesForState(); return; } /* group_112 C5-001: a charge spent elsewhere since the button was drawn - nothing is given for nothing */ useSpell(id);applyChoiceGoldCost(ch);applyChoiceConsume(ch);applyChoiceAcquires(ch,()=>goTo(ch.target));};
         const held=ids.filter(id=>getSpellRemaining(id)>0); if(held.length<=1){ go(held[0]); return; }
         const open=btn.nextElementSibling; if(open&&open.classList&&open.classList.contains('spell-pick')){ open.remove(); return; }
         const box=document.createElement('div'); box.className='spell-pick'; box.setAttribute('role','group'); box.setAttribute('aria-label',t('ui_spell_pick'));
@@ -1960,7 +1980,7 @@ function makeChoiceBtn(ch, duringCombat, choiceIndex){
       btn.title=t('zaklyatie_nedostupno');btn.setAttribute('aria-disabled','true');
       btn.onclick=(e)=>{e.preventDefault();};
     } else {
-      btn.onclick=()=>{useSpell(spellId);applyChoiceGoldCost(ch);applyChoiceConsume(ch);applyChoiceAcquires(ch,()=>goTo(ch.target));};
+      btn.onclick=()=>{ if(getSpellRemaining(spellId)<=0){ refreshChoicesForState(); return; } /* group_112 C5-001 */ useSpell(spellId);applyChoiceGoldCost(ch);applyChoiceConsume(ch);applyChoiceAcquires(ch,()=>goTo(ch.target));};
     }
   } else {
     btn.textContent=ch.label;
@@ -1984,7 +2004,7 @@ function makeChoiceBtn(ch, duringCombat, choiceIndex){
   return btn;
 }
 // group_107 C1-030: a cost paid as the way is taken (sec.468: the lance strikes unless the black pearl acts first)
-(function(){ const orig=makeChoiceBtn; makeChoiceBtn=function(ch,dc,idx){ const b=orig(ch,dc,idx); if(ch&&ch.stamina_cost>0&&b&&b.onclick&&b.getAttribute&&b.getAttribute('aria-disabled')!=='true'){ const inner=b.onclick; b.onclick=function(e){ if(!S) return; S.stamina=Math.max(0,S.stamina-ch.stamina_cost); logEvent('loss','\u2212 '+ch.stamina_cost+t('vynoslivosti'),t('teper')+S.stamina+'/'+S.staminaMax); updateHUD(); saveGame(); showItemNotification(['\u2212 '+ch.stamina_cost+t('vynoslivosti')]); if(S.stamina<=0){ showDeathOverlay(); return; } return inner.call(this,e); }; } return b; }; })();
+(function(){ const orig=makeChoiceBtn; makeChoiceBtn=function(ch,dc,idx){ const b=orig(ch,dc,idx); if(ch&&ch.stamina_cost>0&&b&&b.onclick&&b.getAttribute&&b.getAttribute('aria-disabled')!=='true'){ const inner=b.onclick; b.onclick=function(e){ if(!S) return; if(!(b.dataset&&b.dataset.subst)&&((ch.spell&&getSpellRemaining(ch.spell)<=0)||(Array.isArray(ch.spell_any)&&ch.spell_any.every(id=>getSpellRemaining(id)<=0)))){ refreshChoicesForState(); return; } /* group_112 C5-001: the lance is not paid for a spell that is gone */ S.stamina=Math.max(0,S.stamina-ch.stamina_cost); logEvent('loss','\u2212 '+ch.stamina_cost+t('vynoslivosti'),t('teper')+S.stamina+'/'+S.staminaMax); updateHUD(); saveGame(); showItemNotification(['\u2212 '+ch.stamina_cost+t('vynoslivosti')]); if(S.stamina<=0){ showDeathOverlay(); return; } return inner.call(this,e); }; } return b; }; })();
 
 
 let sectionPrepState={};
@@ -2495,7 +2515,7 @@ function applyBetting(sec){
     if(bp.stake!==undefined){
       if(bp.stake==='keep'){
         if(stake&&stake.kind==='gold'){ S.gold+=stake.amount; notifs.push(t('stavka_vozvraschena')+stake.amount+t('zol')); logEvent('gain',t('stavka_vozvraschena_2'),'+'+stake.amount+t('zolotyh')); }
-        else if(stake&&stake.kind==='item'){ if(getBagUsed()+getItemSize(stake.name)<=getBagSize()){ S.inventory.push(stake.name); } notifs.push(t('stavka_vozvraschena_3')+invDisplay(stake.name)); logEvent('gain',t('stavka_vozvraschena_2'),invDisplay(stake.name)); }
+        else if(stake&&stake.kind==='item'){ if(getBagUsed()+getItemSize(stake.name)<=getBagSize()){ S.inventory.push(stake.name); if(stake.water>0&&canonItem(stake.name)==='water_flask') S.flask=Math.min(flaskMax(),(S.flask||0)+stake.water); /* group_112 G11: the flask comes back with its water */ } else betOffer.push(stake.name); /* group_112 G10: a returned stake that does not fit is offered, not lost */ notifs.push(t('stavka_vozvraschena_3')+invDisplay(stake.name)); logEvent('gain',t('stavka_vozvraschena_2'),invDisplay(stake.name)); }
       } else if(bp.stake==='half'){
         if(stake&&stake.kind==='gold'){ const back=Math.floor(stake.amount/2); S.gold+=back; notifs.push(t('vozvrat_poloviny_stavki')+back+t('zol')); logEvent('gain',t('polovina_stavki'),'+'+back+t('zolotyh')); }
       } else if(bp.stake&&typeof bp.stake==='object'&&bp.stake.multiply){
@@ -2507,7 +2527,7 @@ function applyBetting(sec){
     }
     if(bp.gold){ S.gold+=bp.gold; notifs.push('+ '+bp.gold+t('zolotyh')); logEvent('gain','+ '+bp.gold+t('zolotyh'),t('vyigrysh_vsego')+S.gold); }
     if(bp.items){ bp.items.forEach(it=>{ if(!S.inventory.some(x=>canonItem(x)===canonItem(it))&&!betOffer.some(x=>canonItem(x)===canonItem(it))) betOffer.push(it); }); } // group_107 C1-053: offered, never silently dropped
-    if(bp.food){ let f2=0; bp.food.forEach(f=>{ for(let k=0;k<(f.count||1);k++){ const obj={id:f.name,kind:'food',stamina:f.stamina}; if(getBagUsed()+getItemSize(obj)<=getBagSize()){ S.inventory.push(obj); f2++; } } }); if(f2>0){ notifs.push(t('eda')+f2); logEvent('gain',t('eda')+f2,t('vyigrysh_3')); } }
+    if(bp.food){ let f2=0; bp.food.forEach(f=>{ for(let k=0;k<(f.count||1);k++){ const obj={id:f.name,kind:'food',stamina:f.stamina}; if(getBagUsed()+getItemSize(obj)<=getBagSize()){ S.inventory.push(obj); f2++; } else betOffer.push(obj); /* group_112 G10: what does not fit is offered - make room, eat it there or leave it */ } }); if(f2>0){ notifs.push(t('eda')+f2); logEvent('gain',t('eda')+f2,t('vyigrysh_3')); } }
     if(bp.flask_zero&&S.inventory.some(it=>canonItem(it)==='water_flask')){ S.inventory.splice(S.inventory.findIndex(it=>canonItem(it)==='water_flask'),1); S.flask=Math.min(S.flask||0,2); notifs.push(t('flyaga_poteryana')); logEvent('loss',t('flyaga_poteryana_2'),t('proigrana_v_igre')); } // group_100 AR-18: the second flask is staked first
     else if(bp.flask_zero){ if((S.flask||0)>0){ S.flask=0; notifs.push(t('flyaga_poteryana')); logEvent('loss',t('flyaga_poteryana_2'),t('proigrana_v_igre')); } }
   }
@@ -2537,7 +2557,7 @@ function renderStakePicker(sec){
     b.textContent=t('postavit')+invDisplay(item);
     b.onclick=()=>{
       S.betRoundId=(S.betRoundId||0)+1; // group_107: a new stake opens a new betting round (its payout is paid once)
-      S.bet_stake={kind:'item',name:item};
+      S.bet_stake={kind:'item',name:item}; if(canonItem(item)==='water_flask') S.bet_stake.water=Math.max(0,(S.flask||0)-2); // group_112 G11: the water that leaves with the Orc's flask
       const idx=S.inventory.findIndex(it=>canonItem(it)===canonItem(item));
       if(idx>=0) S.inventory.splice(idx,1);
       logEvent('loss',t('stavka_2')+invDisplay(item),t('na_konu'));
@@ -2607,8 +2627,10 @@ function usePearl(sec){
 // C1-007: the copper ring (sec.88) - invisible to the living, the hero walks past a fight that bars the way (sec.ring_pass: its ways on);
 // spirits and ghosts, traps, water and Barlad Dert are not passed (those fights carry no ring_pass).
 function ringHeld(){ return !!(S&&Array.isArray(S.inventory)&&S.inventory.some(it=>canonItem(it)==='ring')); }
+// group_112 G06: «не в боях, начатых самим героем» - sec.942 entered from sec.87 / sec.353 (he attacks the orc who waits); an unknown origin (hash entry, old save) keeps the ring
+function ringRefused(sec){ return !!(sec&&Array.isArray(sec.ring_not_from)&&S&&S.cameFrom!==undefined&&S.cameFrom!==null&&sec.ring_not_from.includes(Number(S.cameFrom))); }
 function useRing(sec){
-  if(!S||!sec||!Array.isArray(sec.ring_pass)||!ringHeld()) return;
+  if(!S||!sec||!Array.isArray(sec.ring_pass)||!ringHeld()||ringRefused(sec)) return; // group_112 G06
   S.powerAt={sec:S.section,kind:'ring'}; logEvent('combat',t('ui_ring_log'),t('paragraf_2')+S.section); saveGame(); showItemNotification([t('ui_ring_log')]);
   renderChoices(sec);
 }
@@ -2626,7 +2648,7 @@ function renderItemPowers(sec,list){
   }
   const fight=!!(sec.enemies&&sec.enemies.length), won=fight&&!!combatDone[S.section];
   if(sec.pearl&&pearlActive()&&!won){ const b=document.createElement('button'); b.className='choice-btn'; b.style.borderColor='#6b6b8a'; b.style.color='#c9c9e8'; b.textContent=t('ui_pearl_btn')+(sec.pearl.to?' ('+sec.pearl.to+')':''); b.dataset.power='pearl'; if(sec.pearl.to) b.dataset.target=String(sec.pearl.to); b.onclick=()=>usePearl(sec); list.appendChild(b); }
-  if(Array.isArray(sec.ring_pass)&&ringHeld()&&fight&&!won){ const b=document.createElement('button'); b.className='choice-btn'; b.style.borderColor='#b87333'; b.style.color='#e0a46a'; b.textContent=t('ui_ring_btn'); b.dataset.power='ring'; b.onclick=()=>useRing(sec); list.appendChild(b); }
+  if(Array.isArray(sec.ring_pass)&&ringHeld()&&fight&&!won&&!ringRefused(sec)){ /* group_112 G06 */ const b=document.createElement('button'); b.className='choice-btn'; b.style.borderColor='#b87333'; b.style.color='#e0a46a'; b.textContent=t('ui_ring_btn'); b.dataset.power='ring'; b.onclick=()=>useRing(sec); list.appendChild(b); }
   return false;
 }
 // C1-028: «во время битвы можете попытаться убежать» - the flee exit stays at hand inside the fight (the usual 2 STAMINA)
@@ -2674,7 +2696,7 @@ function renderChoices(sec){
 
   if(combatWon){
     // group_87 PL-20: trophies granted after the victory, once per paragraph
-    if(sec.post_combat_items&&S.postCombatDone&&S.postCombatDone[S.section]&&S.pendingPickup&&S.pendingPickup.section===S.section&&!document.getElementById('modal-inventory').classList.contains('on')){ const left=(S.pendingPickup.items||[]).filter(it=>!(it&&it._eaten)&&!S.inventory.some(x=>canonItem(x)===canonItem(it))); if(left.length) showInventoryModal(left,[]); else S.pendingPickup=null; } // group_108 C2-008: trophies a reload interrupted
+    if(sec.post_combat_items&&S.postCombatDone&&S.postCombatDone[S.section]&&S.pendingPickup&&S.pendingPickup.section===S.section&&!document.getElementById('modal-inventory').classList.contains('on')){ const left=(S.pendingPickup.items||[]).filter(it=>!(it&&it._eaten)&&!offerTaken(it)); if(left.length) showInventoryModal(left,[]); else S.pendingPickup=null; } // group_108 C2-008: trophies a reload interrupted
     if(sec.post_combat_items){ S.postCombatDone=S.postCombatDone||{}; if(!S.postCombatDone[S.section]){ S.postCombatDone[S.section]=true; saveGame(); const pci=sec.post_combat_items; const offered=(pci.items||[]).map(v=>(v&&typeof v==='object'&&v.food)?{kind:'food',id:v.food,stamina:v.stamina}:v); const newItems=offered.filter(item=>!S.inventory.some(it=>canonItem(it)===canonItem(item))); const pn=postCombatStats(pci); /* group_105 GAME-03 */ if(newItems.length) showInventoryModal(newItems,pn); else if(pn.length){ playSound('item'); showItemNotification(pn); } } }
     // After winning: show post-combat + non-spell, hide spell/luck/combat-condition
     sec.choices.forEach((ch,idx)=>{

@@ -5464,6 +5464,408 @@ Conventions:
 
 ---
 
+## heal_button_closes_the_spell_way_sec415
+
+**Target:** §415
+
+**Commit:** `group_112`
+
+**What to check:** With exactly one Healing charge and STAMINA below the maximum press «💚 Исцеление» in the sidebar: «Истратить заклятие Исцеления на медвежонка (84)» becomes unavailable at once and a click on it stays on §415 (group_112 C5-001). The same at §76 for «…отдать заклятие (487)».
+
+**Path:**
+
+```
+  Start at §1.
+     1. From §1: click '→ 282 → §282'
+     2. From §282: click '→ 397 → §397'
+     3. From §397: click '→ 372 → §372'
+     4. From §372: click '→ 311 → §311'
+     5. From §311: click '→ 216 → §216'
+     6. From §216: click '→ 423 → §423'
+     7. From §423: click '→ 83 → §83'
+     8. From §83: click '→ 408 → §408'
+     9. From §408: click '→ 292 → §292'
+    10. From §292: click '→ 157 → §157'
+    11. From §157: click '→ 716 → §716'
+    12. From §716: click '→ 737 → §737'
+    13. From §737: click '→ 391 → §391'
+    14. From §391: click '→ 841 → §841'
+    15. From §841: click '→ 164 → §164'
+    16. From §164: click '→ 1203 → §1203'
+    17. From §1203: click '→ 253 → §253'
+    18. From §253: click '→ 508 → §508'
+    19. From §508: click '→ 155 → §155'
+    20. From §155: click '→ 415 → §415'
+```
+  (20 clicks total, graph: full)
+
+---
+
+## bag_discard_ends_sec643
+
+**Target:** §643
+
+**Commit:** `group_112`
+
+**Must visit first:** §335
+
+**What to check:** Carry the fire extinguisher (§335) into §643 and throw it out of the bag (🗑 in the sidebar): «† Гибель» opens at once, not an empty list until F5 (group_112 C5-002 / G08).
+
+**Path:**
+
+```
+  Start at §1.
+     1. From §1: click '→ 1219 → §1219'
+     2. From §1219: click '→ 517 → §517'
+     3. From §517: click '→ 212 → §212'
+     4. From §212: click '→ 255 → §255'
+     5. From §255: click '→ 380 → §380'
+     6. From §380: click '→ 560 → §560'
+     7. From §560: click '→ 538 → §538'
+     8. From §538: click '→ 274 → §274'
+     9. From §274: click '→ 433 → §433'
+    10. From §433: click '→ 529 → §529'
+    11. From §529: click '→ 447 → §447'
+    12. From §447: click '→ 210 → §210'
+    13. From §210: click '→ 319 → §319'
+    14. From §319: click '→ 100 → §100'
+    15. From §100: click '→ 335 → §335'
+    16. From §335: click '→ 452 → §452'
+    17. From §452: click '→ 205 → §205'
+    18. From §205: click '→ 139 → §139'
+    19. From §139: click '→ 101 → §101'
+    20. From §101: click '→ 933 → §933'
+    21. From §933: click '→ 885 → §885'
+    22. From §885: click '→ 760 → §760'
+    23. From §760: click '→ 643 → §643'
+```
+  (23 clicks total, graph: full)
+
+---
+
+## won_fight_pickup_reload_sec233
+
+**Target:** §233
+
+**Commit:** `group_112`
+
+**What to check:** Win the fight, choose «…(19)», take the bronze whistle in the pick-up dialog, press F5 before «Готово»: the dialog opens again with the copper key and the fight is not offered again; «Готово» leads to §19 (group_112 C5-003 / G03).
+
+**Path:**
+
+```
+  Start at §1.
+     1. From §1: click '→ 282 → §282'
+     2. From §282: click '→ 397 → §397'
+     3. From §397: click '→ 372 → §372'
+     4. From §372: click '→ 311 → §311'
+     5. From §311: click '→ 216 → §216'
+     6. From §216: click '→ 423 → §423'
+     7. From §423: click '→ 5 → §5'
+     8. From §5: click '→ 105 → §105'
+     9. From §105: click '→ 467 → §467'
+    10. From §467: click '→ 553 → §553'
+    11. From §553: click '→ 480 → §480'
+    12. From §480: click '→ 1176 → §1176'
+    13. From §1176: click '→ 129 → §129'
+    14. From §129: click '→ 568 → §568'
+    15. From §568: click '→ 115 → §115'
+    16. From §115: click '→ 513 → §513'
+    17. From §513: click '→ 503 → §503'
+    18. From §503: click '→ 555 → §555'
+    19. From §555: click '→ 233 → §233'
+```
+  (19 clicks total, graph: full)
+
+---
+
+## twelve_eyes_sec860
+
+**Target:** §860
+
+**Commit:** `group_112`
+
+**Must visit first:** §457, §468, §742
+
+**What to check:** Two eyes a knight (the author's decision, 2026-11-30): the black pearl at §468 gives 4 eyes, at §742 8 - twelve; at §860 only «Имеются 12 глаз Зеленых рыцарей (196)» is offered, and without twelve only 1034 (group_112 G01, G02).
+
+**Path:**
+
+```
+  Start at §1.
+     1. From §1: click '→ 1219 → §1219'
+     2. From §1219: click '→ 517 → §517'
+     3. From §517: click '→ 212 → §212'
+     4. From §212: click '→ 255 → §255'
+     5. From §255: click '→ 15 → §15'
+     6. From §15: click '→ 407 → §407'
+     7. From §407: click '→ 181 → §181'
+     8. From §181: click '→ 40 → §40'
+     9. From §40: click '→ 528 → §528'
+    10. From §528: click '→ 267 → §267'
+    11. From §267: click '→ 147 → §147'
+    12. From §147: click '→ 457 → §457'
+    13. From §457: click '→ 156 → §156'
+    14. From §156: click '→ 367 → §367'
+    15. From §367: click '→ 44 → §44'
+    16. From §44: click '→ 468 → §468'
+    17. From §468: click '→ 46 → §46'
+    18. From §46: click '→ 98 → §98'
+    19. From §98: click '→ 523 → §523'
+    20. From §523: click '→ 452 → §452'
+    21. From §452: click '→ 205 → §205'
+    22. From §205: click '→ 139 → §139'
+    23. From §139: click '→ 101 → §101'
+    24. From §101: click '→ 933 → §933'
+    25. From §933: click '→ 845 → §845'
+    26. From §845: click '→ 590 → §590'
+    27. From §590: click '→ 915 → §915'
+    28. From §915: click '→ 833 → §833'
+    29. From §833: click '→ 654 → §654'
+    30. From §654: click '→ 742 → §742'
+    31. From §742: click '→ 1074 → §1074'
+    32. From §1074: click '→ 766 → §766'
+    33. From §766: click '→ 718 → §718'
+    34. From §718: click '→ 285 → §285'
+    35. From §285: click '→ 782 → §782'
+    36. From §782: click '→ 1196 → §1196'
+    37. From §1196: click '→ 995 → §995'
+    38. From §995: click '→ 1210 → §1210'
+    39. From §1210: click '→ 96 → §96'
+    40. From §96: click '→ 45 → §45'
+    41. From §45: click '→ 1019 → §1019'
+    42. From §1019: click '→ 226 → §226'
+    43. From §226: click '→ 860 → §860'
+```
+  (43 clicks total, graph: full)
+
+---
+
+## forgotten_spell_sec275
+
+**Target:** §275
+
+**Commit:** `group_112`
+
+**Must visit first:** §522, §648
+
+**What to check:** After the children's secret (§522) and the enchanted water (§648) the fireball at §275 cannot be turned back - the spell is forgotten, «† Гибель»; with Fire only spent (not forgotten) «Обратить огненный шар на шпиона (523)» is offered (group_112 G04).
+
+**Path:**
+
+  >> STATE ROUTE (no click path exists — see Conventions):
+
+  1) Hash-load #522 (the secret).
+  2) Hash-load #648 (the water).
+  3) Hash-load #275: no way to 523.
+
+---
+
+## robbed_bag_sec642
+
+**Target:** §642
+
+**Commit:** `group_112`
+
+**What to check:** With a sword in hand, the children's secret or the old man's door knowledge, reach §642: the bag and the money are gone; the knowledge, the story flags (the dead merchant) and the things worn outside the bag stay (group_112 G05).
+
+**Path:**
+
+```
+  Start at §1.
+     1. From §1: click '→ 282 → §282'
+     2. From §282: click '→ 397 → §397'
+     3. From §397: click '→ 372 → §372'
+     4. From §372: click '→ 311 → §311'
+     5. From §311: click '→ 216 → §216'
+     6. From §216: click '→ 423 → §423'
+     7. From §423: click '→ 83 → §83'
+     8. From §83: click '→ 408 → §408'
+     9. From §408: click '→ 292 → §292'
+    10. From §292: click '→ 157 → §157'
+    11. From §157: click '→ 873 → §873'
+    12. From §873: click '→ 767 → §767'
+    13. From §767: click '→ 642 → §642'
+```
+  (13 clicks total, graph: full)
+
+---
+
+## ring_orc_sec942
+
+**Target:** §942
+
+**Commit:** `group_112`
+
+**Must visit first:** §88
+
+**What to check:** With the ring (§88): from §87 «Будете драться с ним (942)» there is no ring button at §942; from §544 «Пройдёте мимо, ничего не сказав (942)» there is (group_112 G06).
+
+**Path:**
+
+  >> STATE ROUTE (no click path exists — see Conventions):
+
+  1) Hash-load #88: take the ring.
+  2) Hash-load #87 and choose (942): no ring.
+  3) Hash-load #544 and choose (942): the ring button.
+
+---
+
+## ring_tower_sec722
+
+**Target:** §722
+
+**Commit:** `group_112`
+
+**Must visit first:** §88
+
+**What to check:** With the ring at §722 (the eagle met in the flight) «💍 Надеть медное кольцо и пройти мимо» leaves all four windows 684 / 907 / 1075 / 836 (group_112 G07).
+
+**Path:**
+
+```
+  Start at §1.
+     1. From §1: click '→ 282 → §282'
+     2. From §282: click '→ 397 → §397'
+     3. From §397: click '→ 372 → §372'
+     4. From §372: click '→ 311 → §311'
+     5. From §311: click '→ 216 → §216'
+     6. From §216: click '→ 423 → §423'
+     7. From §423: click '→ 5 → §5'
+     8. From §5: click '→ 105 → §105'
+     9. From §105: click '→ 467 → §467'
+    10. From §467: click '→ 553 → §553'
+    11. From §553: click '→ 480 → §480'
+    12. From §480: click '→ 1176 → §1176'
+    13. From §1176: click '→ 129 → §129'
+    14. From §129: click '→ 568 → §568'
+    15. From §568: click '→ 498 → §498'
+    16. From §498: click '→ 265 → §265'
+    17. From §265: click '→ 606 → §606'
+    18. From §606: click '→ 88 → §88'
+    19. From §88: click '→ 503 → §503'
+    20. From §503: click '→ 555 → §555'
+    21. From §555: click '→ 567 → §567'
+    22. From §567: click '→ 19 → §19'
+    23. From §19: click '→ 452 → §452'
+    24. From §452: click '→ 205 → §205'
+    25. From §205: click '→ 139 → §139'
+    26. From §139: click '→ 101 → §101'
+    27. From §101: click '→ 933 → §933'
+    28. From §933: click '→ 845 → §845'
+    29. From §845: click '→ 590 → §590'
+    30. From §590: click '→ 915 → §915'
+    31. From §915: click '→ 833 → §833'
+    32. From §833: click '→ 1218 → §1218'
+    33. From §1218: click '→ 1058 → §1058'
+    34. From §1058: click '→ 899 → §899'
+    35. From §899: click '→ 772 → §772'
+    36. From §772: click '→ 962 → §962'
+    37. From §962: click '→ 1075 → §1075'
+    38. From §1075: click '→ 705 → §705'
+    39. From §705: click '→ 905 → §905'
+    40. From §905: click '→ 722 → §722'
+```
+  (40 clicks total, graph: full)
+
+---
+
+## desk_arrow_sec724
+
+**Target:** §724
+
+**Commit:** `group_112`
+
+**What to check:** Take the gold arrow from the desk at §724, push it into the door at §893 → 1079, come back to §724: the desk does not offer the arrow again - only the rope if it was left (group_112 G09).
+
+**Path:**
+
+```
+  Start at §1.
+     1. From §1: click '→ 1219 → §1219'
+     2. From §1219: click '→ 517 → §517'
+     3. From §517: click '→ 212 → §212'
+     4. From §212: click '→ 255 → §255'
+     5. From §255: click '→ 380 → §380'
+     6. From §380: click '→ 560 → §560'
+     7. From §560: click '→ 538 → §538'
+     8. From §538: click '→ 370 → §370'
+     9. From §370: click '→ 559 → §559'
+    10. From §559: click '→ 452 → §452'
+    11. From §452: click '→ 205 → §205'
+    12. From §205: click '→ 139 → §139'
+    13. From §139: click '→ 101 → §101'
+    14. From §101: click '→ 933 → §933'
+    15. From §933: click '→ 845 → §845'
+    16. From §845: click '→ 590 → §590'
+    17. From §590: click '→ 915 → §915'
+    18. From §915: click '→ 833 → §833'
+    19. From §833: click '→ 1218 → §1218'
+    20. From §1218: click '→ 1058 → §1058'
+    21. From §1058: click '→ 899 → §899'
+    22. From §899: click '→ 772 → §772'
+    23. From §772: click '→ 962 → §962'
+    24. From §962: click '→ 1075 → §1075'
+    25. From §1075: click '→ 705 → §705'
+    26. From §705: click '→ 905 → §905'
+    27. From §905: click '→ 836 → §836'
+    28. From §836: click '→ 1192 → §1192'
+    29. From §1192: click '→ 980 → §980'
+    30. From §980: click '→ 724 → §724'
+```
+  (30 clicks total, graph: full)
+
+---
+
+## dice_table_full_bag_sec958
+
+**Target:** §958
+
+**Commit:** `group_112`
+
+**What to check:** With a full bag win at the dice table (§1212 → 1062 → 887 → 958): the four apples come in the pick-up dialog - make room, eat one on the spot or leave them (group_112 G10). A full Orc's flask staked at §1212 and won back at §931 is full again (G11).
+
+**Path:**
+
+```
+  Start at §1.
+     1. From §1: click '→ 1219 → §1219'
+     2. From §1219: click '→ 517 → §517'
+     3. From §517: click '→ 212 → §212'
+     4. From §212: click '→ 255 → §255'
+     5. From §255: click '→ 380 → §380'
+     6. From §380: click '→ 560 → §560'
+     7. From §560: click '→ 538 → §538'
+     8. From §538: click '→ 370 → §370'
+     9. From §370: click '→ 559 → §559'
+    10. From §559: click '→ 452 → §452'
+    11. From §452: click '→ 205 → §205'
+    12. From §205: click '→ 139 → §139'
+    13. From §139: click '→ 101 → §101'
+    14. From §101: click '→ 933 → §933'
+    15. From §933: click '→ 845 → §845'
+    16. From §845: click '→ 590 → §590'
+    17. From §590: click '→ 915 → §915'
+    18. From §915: click '→ 833 → §833'
+    19. From §833: click '→ 1218 → §1218'
+    20. From §1218: click '→ 1058 → §1058'
+    21. From §1058: click '→ 587 → §587'
+    22. From §587: click '→ 1009 → §1009'
+    23. From §1009: click '→ 792 → §792'
+    24. From §792: click '→ 990 → §990'
+    25. From §990: click '→ 361 → §361'
+    26. From §361: click '→ 900 → §900'
+    27. From §900: click '→ 663 → §663'
+    28. From §663: click '→ 826 → §826'
+    29. From §826: click '→ 1212 → §1212'
+    30. From §1212: click '→ 1062 → §1062'
+    31. From §1062: click '→ 887 → §887'
+    32. From §887: click '→ 958 → §958'
+```
+  (32 clicks total, graph: full)
+
+---
+
 ## black_pearl_sec468
 
 **Target:** §468
@@ -6019,8 +6421,8 @@ Conventions:
 
 ## Summary
 
-- Scenarios with paths found: **137 / 147**
-- Scenarios with state routes (hash-navigation setup): **10**
+- Scenarios with paths found: **145 / 157**
+- Scenarios with state routes (hash-navigation setup): **12**
 - Scenarios needing manual route discovery: **0**
 
 ### State-routed (no click path by design):
@@ -6034,4 +6436,6 @@ Conventions:
   - key40_all_key_sec302: §1 → §302 via [795]
   - copper_ring_sec129: §1 → §129 via [88]
   - ring_sec182_keeps_the_suit_condition: §1 → §182 via [88]
+  - forgotten_spell_sec275: §1 → §275 via [522, 648]
+  - ring_orc_sec942: §1 → §942 via [88]
   - fish_help_sec203_failed_roll: §1 → §203 via [13]

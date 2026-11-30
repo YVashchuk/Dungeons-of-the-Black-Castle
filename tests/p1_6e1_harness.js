@@ -16,7 +16,7 @@ const defText=mapSrc.slice(bs,be);
 globalThis.BC_MAP_DEF=JSON.parse(defText);
 
 // 1. LOCALE_RU.map complete
-ck('LOCALE_RU.map has all 43 keys with exact values', Object.keys(mapLoc).every(k=>LOCALE_RU.map[k]===mapLoc[k]) && Object.keys(LOCALE_RU.map).length===43);
+ck('LOCALE_RU.map has all 45 keys with exact values (group_112 G13: +2)', Object.keys(mapLoc).every(k=>LOCALE_RU.map[k]===mapLoc[k]) && Object.keys(LOCALE_RU.map).length===45);
 
 // 2. source titles are slugs (Latin, in LOCALE_RU.map), no Cyrillic
 let cyrTitle=0, badSlug=0;

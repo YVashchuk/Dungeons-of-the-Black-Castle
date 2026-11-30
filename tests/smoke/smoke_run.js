@@ -58,7 +58,7 @@ async function check(id, browser, opts, fn) {
     await shot(page, 'S2'); rec('S2', (r.visible && r.btn) ? 'PASS' : 'FAIL', '#1 sidebar mini-map visible=' + r.visible + ' open-button=' + r.btn + ' svg=' + r.svg);
   });
   await check('S3', browser, null, async page => {
-    await open(page, 1); await ev(page, () => openMenu()); await page.waitForTimeout(300);
+    await open(page, 1); await page.locator('button[onclick="openMenu()"]:visible').first().click(); await page.waitForTimeout(300); // group_112 C5-006: the menu button itself
     const r = await ev(page, () => ({ on: document.getElementById('overlay-menu').classList.contains('on'), note: document.getElementById('autosave-note')?.textContent.trim(), z: document.getElementById('overlay-menu').style.zIndex, role: document.getElementById('overlay-menu').getAttribute('role') }));
     await shot(page, 'S3'); rec('S3', (r.on && /Автосохранение: §1/.test(r.note)) ? 'PASS' : 'FAIL', 'menu on=' + r.on + ' note="' + r.note + '" z=' + r.z + ' role=' + r.role);
   });
@@ -118,7 +118,9 @@ async function check(id, browser, opts, fn) {
       await open(p3, 1); await p3.evaluate(() => { S.inventory.push({ kind: 'food', id: 'apple', stamina: 2 }); updateHUD(); saveGame(); });
       await p3.locator('.hud-btn[onclick="openSheet(\'inv\')"]').click(); await p3.waitForTimeout(300);
       const r = await ev(p3, () => { const e = document.querySelector('.inv-eat'), d = document.querySelector('.inv-remove'); const b1 = e.getBoundingClientRect(), b2 = d.getBoundingClientRect(); return { eat: [Math.round(b1.width), Math.round(b1.height)], drop: [Math.round(b2.width), Math.round(b2.height)], tag: e.tagName + '/' + d.tagName, aria: d.getAttribute('aria-label') }; });
-      await shot(p3, 'B5'); rec('B5', (r.eat[0] >= 44 && r.eat[1] >= 44 && r.drop[0] >= 44 && r.drop[1] >= 44) ? 'PASS' : 'FAIL', 'tap targets eat=' + r.eat.join('x') + ' drop=' + r.drop.join('x') + ' tags=' + r.tag + ' aria="' + r.aria + '"');
+      await shot(p3, 'B5');
+      await open(p3, 389); const en = await ev(p3, () => { const b = document.querySelector('#modal-inventory.on .inv-eatnow-btn'), t = document.querySelector('#modal-inventory.on .inv-take-btn'); if (!b || !t) return null; const q = b.getBoundingClientRect(), u = t.getBoundingClientRect(); return { eatnow: [Math.round(q.width), Math.round(q.height)], take: [Math.round(u.width), Math.round(u.height)] }; }); // group_112 C5-008: the pick-up dialog's eat-now
+      rec('B5', (r.eat[0] >= 44 && r.eat[1] >= 44 && r.drop[0] >= 44 && r.drop[1] >= 44 && en && en.eatnow[0] >= 44 && en.eatnow[1] >= 44 && en.take[1] >= 44) ? 'PASS' : 'FAIL', 'tap targets eat=' + r.eat.join('x') + ' drop=' + r.drop.join('x') + ' tags=' + r.tag + ' aria="' + r.aria + '"; §389 dialog eat-now=' + (en ? en.eatnow.join('x') : 'none') + ' take=' + (en ? en.take.join('x') : 'none'));
     });
   });
 
@@ -179,7 +181,8 @@ async function check(id, browser, opts, fn) {
     const after = await ev(page, () => ({ rec: S.luckChecks && S.luckChecks['203'], luckBtn: [...document.querySelectorAll('#c-list button')].some(b => /Проверить удачу/.test(b.textContent)), death: document.getElementById('end-death').classList.contains('on'), choices: document.querySelectorAll('#c-list button').length }));
     await shot(page, 'C18-203');
     const same = roll.rec && after.rec && roll.rec.a === after.rec.a && roll.rec.b === after.rec.b && roll.rec.lucky === after.rec.lucky;
-    rec('C18-203', (roll.rec && same && !after.luckBtn) ? 'PASS' : 'FAIL', 'roll ' + JSON.stringify(roll.rec) + ' (luck dialog=' + roll.luckOn + '); after F5 record=' + JSON.stringify(after.rec) + ' luck button offered again=' + after.luckBtn + ' death overlay=' + after.death + ' choices=' + after.choices);
+    rec('C18-203', (roll.rec && same && !after.luckBtn && (roll.rec.lucky ? (after.choices > 0 && !after.death) : after.death)) ? 'PASS' : 'FAIL', // group_112 C5-007: the resolved branch is drawn, not an empty list
+      'roll ' + JSON.stringify(roll.rec) + ' (luck dialog=' + roll.luckOn + '); after F5 record=' + JSON.stringify(after.rec) + ' luck button offered again=' + after.luckBtn + ' death overlay=' + after.death + ' choices=' + after.choices);
   });
 
   // ---- C10 / C11 dice persistence ----
@@ -212,12 +215,15 @@ async function check(id, browser, opts, fn) {
     const r2 = await ev(page, () => ({ btns: [...document.querySelectorAll('#c-list button')].map(b => b.textContent.trim()).join(' | '), luckBtn: [...document.querySelectorAll('#c-list button')].some(b => /Проверить удачу/.test(b.textContent)) }));
     const forceLabel = await page.evaluate(() => { const btns = [...document.querySelectorAll('#c-list button')]; const b = btns[1]; const t = b ? b.textContent.trim() : null; b && b.click(); return t; }); await page.waitForTimeout(400);
     const r3 = await ev(page, () => ({ section: S.section, force: S.sec436_force }));
-    await page.evaluate(() => goTo(436)); await page.waitForTimeout(300);
+    await clickText(page, /\(436\)/, '#c-list'); await page.waitForTimeout(300); // group_112 C5-006: the way back from §526 is clicked
+    const back = await ev(page, () => S.section);
     await reload(page);
     const r4 = await ev(page, () => ({ force: S.sec436_force, fightF: [...document.querySelectorAll('#c-list button')].some(b => /Драться \(заклятие Силы/.test(b.textContent)), luckBtn: [...document.querySelectorAll('#c-list button')].some(b => /Проверить удачу/.test(b.textContent)) }));
+    await clickText(page, /Драться \(заклятие Силы/, '#c-list'); await page.waitForTimeout(400); // group_112 C5-007: the +1 fight is started and read
+    const r5 = await ev(page, () => ({ on: document.getElementById('modal-combat').classList.contains('on'), mod: combatState ? combatState.playerMod : null, force: S.sec436_force }));
     await shot(page, 'C12');
-    const ok = r0.rec && r0.rec.scripted && !r2.luckBtn && /Драться с пауком/.test(r2.btns) && r3.force === true && r4.force === true && r4.fightF && !r4.luckBtn;
-    rec('C12', ok ? 'PASS' : 'FAIL', 'unlucky roll persisted=' + !!(r0.rec && r0.rec.scripted) + '; F5 after roll: reroll offered=' + r2.luckBtn + ' choices="' + r2.btns.slice(0, 90) + '"; clicked "' + forceLabel + '" -> section=' + r3.section + ' flag=' + r3.force + '; back on 436 + F5: flag=' + r4.force + ' fight+1 button=' + r4.fightF + ' reroll=' + r4.luckBtn);
+    const ok = r0.rec && r0.rec.scripted && !r2.luckBtn && /Драться с пауком/.test(r2.btns) && r3.force === true && back === 436 && r4.force === true && r4.fightF && !r4.luckBtn && r5.on && r5.mod === 1 && r5.force === false;
+    rec('C12', ok ? 'PASS' : 'FAIL', 'unlucky roll persisted=' + !!(r0.rec && r0.rec.scripted) + '; F5 after roll: reroll offered=' + r2.luckBtn + ' choices="' + r2.btns.slice(0, 90) + '"; clicked "' + forceLabel + '" -> section=' + r3.section + ' flag=' + r3.force + '; back on 436 + F5: flag=' + r4.force + ' fight+1 button=' + r4.fightF + ' reroll=' + r4.luckBtn + '; the way back from §526 -> §' + back + '; the +1 fight on=' + r5.on + ' playerMod=' + r5.mod + ' flag after=' + r5.force);
   });
 
   // ---- C13 one-shot purchase + batch across F5 ----
@@ -268,7 +274,12 @@ async function check(id, browser, opts, fn) {
   await check('B2', browser, null, async page => {
     await open(page, 628); await clickText(page, /Вступить в бой/); await page.waitForTimeout(400);
     const r = await ev(page, () => ({ waiting: /ожидает/.test(document.querySelector('#modal-combat').textContent), cards: document.querySelectorAll('.combat-enemy').length, bars: document.querySelectorAll('#modal-combat .hp-bar, #modal-combat .hp-track, #modal-combat [class*="hp"]').length, pressed: [...document.querySelectorAll('.combat-enemy[role="button"]')].map(c => c.getAttribute('aria-pressed')).join(',') }));
-    await shot(page, 'B2'); rec('B2', (r.waiting && r.cards >= 3 && r.bars > 0) ? 'PASS' : 'FAIL', 'cards=' + r.cards + ' waiting pill=' + r.waiting + ' hp elements=' + r.bars + ' aria-pressed=' + r.pressed);
+    const p = await ev(page, () => ({ active: document.querySelectorAll('#modal-combat .ce-status-pill.state-active').length, waiting: document.querySelectorAll('#modal-combat .ce-status-pill.state-waiting').length, fill: (() => { const f = document.querySelector('#modal-combat .combat-hp-fill'); return f ? Math.round(f.getBoundingClientRect().height) : 0; })() }));
+    // group_112 C5-007: the «повержен» pill too - the leader cut down by «Смерть Орков» before the first round
+    await open(page, 628); await ev(page, () => { if (!S.inventory.includes('death_of_orcs')) S.inventory.push('death_of_orcs'); saveGame(); renderGame({ repaint: true }); }); await page.waitForTimeout(300);
+    await clickText(page, /Вступить в бой/); await page.waitForTimeout(400);
+    const d = await ev(page, () => { const e = document.querySelector('#modal-combat .ce-status-pill.state-dead'); return { n: document.querySelectorAll('#modal-combat .ce-status-pill.state-dead').length, txt: e ? e.textContent.trim() : '' }; });
+    await shot(page, 'B2'); rec('B2', (r.waiting && r.cards >= 3 && r.bars > 0 && p.active >= 1 && p.waiting >= 1 && p.fill > 0 && d.n === 1 && /повержен/.test(d.txt)) ? 'PASS' : 'FAIL', 'cards=' + r.cards + ' pills active=' + p.active + ' waiting=' + p.waiting + ' hp fill height=' + p.fill + ' aria-pressed=' + r.pressed + '; with «Смерть Орков»: dead pills=' + d.n + ' "' + d.txt + '"');
   });
   await check('B3', browser, null, async page => {
     await open(page, 38);
@@ -326,15 +337,15 @@ async function check(id, browser, opts, fn) {
     await page.locator('.hud-btn[onclick="openSheet(\'inv\')"]').click(); await page.waitForTimeout(300);
     const bag = await ev(page, () => document.getElementById('sheet-body').textContent.replace(/\s+/g, ' '));
     const exits = await ev(page, () => [...document.querySelectorAll('#c-list button')].map(b => b.textContent).join('|'));
-    const ok = btns.length === 2 && btns.every(b => b.h >= 44 && b.l >= 0 && b.r <= b.w) && hs && /Глаза Зелёных рыцарей ×1/.test(bag) && /\(45\)/.test(exits);
-    rec('S-POWERS-PHONE', ok ? 'PASS' : 'FAIL', 'phone §96: power buttons ' + JSON.stringify(btns) + ' no h-scroll=' + hs + '; after the pearl: bag has «×1» eyes=' + /Глаза Зелёных рыцарей ×1/.test(bag) + ', exit 45=' + /\(45\)/.test(exits));
+    const ok = btns.length === 2 && btns.every(b => b.h >= 44 && b.l >= 0 && b.r <= b.w) && hs && /Глаза Зелёных рыцарей ×2/.test(bag) && /\(45\)/.test(exits); // group_112 G01: two eyes a knight
+    rec('S-POWERS-PHONE', ok ? 'PASS' : 'FAIL', 'phone §96: power buttons ' + JSON.stringify(btns) + ' no h-scroll=' + hs + '; after the pearl: bag has «×2» eyes=' + /Глаза Зелёных рыцарей ×2/.test(bag) + ', exit 45=' + /\(45\)/.test(exits));
   });
   await check('S-PICKER-PHONE', browser, phoneG, async page => {
     await open(page, 76); await ev(page, () => { S.spells = [{ id: 'LEVITATION', remaining: 1 }, { id: 'FIRE', remaining: 1 }]; saveGame(); renderGame({ repaint: true }); }); await page.waitForTimeout(400);
-    await ev(page, () => { document.querySelectorAll('.modal-overlay.on').forEach(m => m.classList.remove('on')); });
+    if (await ev(page, () => document.getElementById('modal-inventory').classList.contains('on'))) { await page.locator('#btn-inv-done').tap(); await page.waitForTimeout(300); } // group_112 C5-006: the dialog closes by its button
     await clickText(page, /Согласиться и отдать заклятие/, '#c-list');
     const box = await fits(page, '.spell-pick button'); const hs = await noHScroll(page); await shot(page, 'S-PICKER-PHONE');
-    await ev(page, () => { const b = document.querySelector('.spell-pick button[data-spell="FIRE"]'); if (b) b.click(); }); await page.waitForTimeout(500);
+    await page.locator('.spell-pick button[data-spell="FIRE"]').tap(); await page.waitForTimeout(500); // group_112 C5-006: a real tap on the phone
     const r = await ev(page, () => ({ sec: S.section, spells: S.spells.map(s => s.id + ':' + s.remaining).join(',') }));
     const ok = box.length === 3 && box.every(b => b.h >= 44 && b.l >= 0 && b.r <= b.w) && hs && r.sec === 487 && r.spells === 'LEVITATION:1,FIRE:0';
     rec('S-PICKER-PHONE', ok ? 'PASS' : 'FAIL', 'phone §76: picker buttons ' + JSON.stringify(box) + ' no h-scroll=' + hs + '; Fire given -> §' + r.sec + ' spells ' + r.spells);
@@ -374,10 +385,11 @@ async function check(id, browser, opts, fn) {
     const on = await ev(page, () => document.getElementById('overlay-map').classList.contains('on'));
     const box = await ev(page, () => { const e = document.querySelector('#overlay-map .map-toolbar-right button'); if (!e) return null; const q = e.getBoundingClientRect(); return { w: Math.round(q.width), h: Math.round(q.height), inView: q.left >= 0 && q.right <= innerWidth && q.top >= 0 }; });
     await shot(page, 'S-MAP-CLOSE-PHONE');
+    const ctrls = await ev(page, () => [...document.querySelectorAll('#overlay-map .map-controls button')].filter(b => b.offsetParent !== null).map(b => { const q = b.getBoundingClientRect(); return [Math.round(q.width), Math.round(q.height)]; })); // group_112 C5-008: the zoom controls are 44 px too
     await tapAt(page, '#overlay-map .map-toolbar-right button', 40);
     const off = await ev(page, () => !document.getElementById('overlay-map').classList.contains('on'));
-    const ok = on && box && box.h >= 44 && box.inView && off;
-    rec('S-MAP-CLOSE-PHONE', ok ? 'PASS' : 'FAIL', 'phone: the map opened=' + on + '; «Закрыть (M)» ' + JSON.stringify(box) + '; a tap 40 px below its top closed the map=' + off + ' (NOV19-GAME-01)');
+    const ok = on && box && box.h >= 44 && box.inView && off && ctrls.length >= 3 && ctrls.every(([w, h]) => w >= 44 && h >= 44);
+    rec('S-MAP-CLOSE-PHONE', ok ? 'PASS' : 'FAIL', 'phone: the map opened=' + on + '; «Закрыть (M)» ' + JSON.stringify(box) + '; a tap 40 px below its top closed the map=' + off + ' (NOV19-GAME-01); map controls ' + JSON.stringify(ctrls));
   });
   await check('S-DOOR70', browser, null, async page => {
     await open(page, 452); await ev(page, () => { if (!S.inventory.includes('secret_door')) S.inventory.push('secret_door'); saveGame(); renderGame({ repaint: true }); }); await page.waitForTimeout(300);
@@ -390,6 +402,36 @@ async function check(id, browser, opts, fn) {
     await shot(page, 'S-DOOR70');
     const ok = at70.sec === 70 && at70.door && after === 1145 && !gate;
     rec('S-DOOR70', ok ? 'PASS' : 'FAIL', '§452 «Направо по лесу» -> §' + at70.sec + ' door offered=' + at70.door + ' -> §' + after + '; at the gate §56 the door offered=' + gate + ' (expected false)');
+  });
+  // ---- group_112 (Carbon T3 C5-008): C21 the betting round across F5 (gate probe G-15 points here), B4 the creation and spell screens ----
+  await check('C21', browser, null, async page => {
+    await open(page, 1); await ev(page, () => { S.gold = 20; S.inventory = ['die']; S.betRoundId = 0; S.betLedger = {}; S.bet_stake = null; saveGame(); });
+    await open(page, 68); const a = await ev(page, () => S.gold);
+    await reload(page); const b = await ev(page, () => S.gold);
+    await clickText(page, /\(839\)/, '#c-list'); await page.waitForTimeout(300); await clickText(page, /\(793\)/, '#c-list'); await page.waitForTimeout(300);
+    await clickText(page, /Бросить кубик/, '#c-list'); await page.waitForTimeout(400);
+    const r1 = await ev(page, () => S.pendingDiceRoll && S.pendingDiceRoll.roll);
+    await ev(page, () => history.replaceState(null, '', location.pathname + '#' + S.section)); // the address keeps the paragraph the clicks reached (a tester's #68 would send F5 back there)
+    await reload(page);
+    const r2 = await ev(page, () => ({ roll: S.pendingDiceRoll && S.pendingDiceRoll.roll, rollBtn: [...document.querySelectorAll('#c-list button')].some(x => /Бросить кубик/.test(x.textContent)), cont: [...document.querySelectorAll('#c-list button')].some(x => /Продолжить/.test(x.textContent)) }));
+    await open(page, 152); const c = await ev(page, () => S.gold);
+    await reload(page); const d = await ev(page, () => S.gold);
+    await shot(page, 'C21');
+    const ok = a === 12 && b === 12 && r1 && r2.roll === r1 && !r2.rollBtn && r2.cont && c === 25 && d === 25;
+    rec('C21', ok ? 'PASS' : 'FAIL', '§68 stake 8: gold 20 -> ' + a + ', after F5 ' + b + '; §793 roll ' + r1 + ' -> after F5 ' + r2.roll + ' reroll=' + r2.rollBtn + ' continue=' + r2.cont + '; §152 payout (stake back 8 + 5): gold ' + c + ', after F5 ' + d);
+  });
+  await check('B4', browser, null, async page => {
+    await page.goto('about:blank'); await page.goto(URL, { waitUntil: 'load' }); await page.waitForTimeout(500);
+    await page.locator('#btn-new').click(); await page.waitForTimeout(400);
+    await page.locator('#btn-roll-all').click(); await page.waitForTimeout(300); await page.locator('#btn-to-spells').click(); await page.waitForTimeout(400);
+    const a = await ev(page, () => ({ on: document.getElementById('scr-spells').classList.contains('on'), chip: document.getElementById('spell-counter-chip').textContent.trim(), ids: [...document.querySelectorAll('.qty-btn[data-d="1"]')].map(b => b.dataset.id), minusOff: [...document.querySelectorAll('.qty-btn[data-d="-1"]')].every(b => b.disabled), start: document.getElementById('btn-start').disabled }));
+    for (let i = 0; i < 10; i++) { await page.locator('.qty-btn[data-d="1"]:not([disabled])').first().click(); await page.waitForTimeout(50); }
+    const b = await ev(page, () => ({ chip: document.getElementById('spell-counter-chip').textContent.trim(), plusOff: [...document.querySelectorAll('.qty-btn[data-d="1"]')].every(x => x.disabled), start: document.getElementById('btn-start').disabled, box: (() => { const r = document.querySelector('.qty-btn').getBoundingClientRect(); return [Math.round(r.width), Math.round(r.height)]; })() }));
+    await page.locator('.qty-btn[data-d="-1"]:not([disabled])').first().click(); await page.waitForTimeout(80);
+    const c = await ev(page, () => ({ chip: document.getElementById('spell-counter-chip').textContent.trim(), plusOn: [...document.querySelectorAll('.qty-btn[data-d="1"]')].some(x => !x.disabled), start: document.getElementById('btn-start').disabled }));
+    await shot(page, 'B4');
+    const ok = a.on && /^0 /.test(a.chip) && a.ids.length === 8 && !a.ids.includes('INDIFFERENCE') && a.minusOff && a.start && /^10 /.test(b.chip) && b.plusOff && !b.start && b.box[0] >= 44 && b.box[1] >= 44 && /^9 /.test(c.chip) && c.plusOn && c.start;
+    rec('B4', ok ? 'PASS' : 'FAIL', 'spell screen ' + a.on + ', "' + a.chip + '", ' + a.ids.length + ' spells (Indifference not offered: ' + !a.ids.includes('INDIFFERENCE') + '), minus off at 0=' + a.minusOff + ', start off=' + a.start + '; ten picks: "' + b.chip + '" plus all off=' + b.plusOff + ' start on=' + !b.start + ' button ' + b.box.join('x') + '; one back: "' + c.chip + '" plus on=' + c.plusOn + ' start off=' + c.start);
   });
   await browser.close();
   // ---- report ----
